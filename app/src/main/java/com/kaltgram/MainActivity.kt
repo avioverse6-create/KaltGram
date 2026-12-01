@@ -388,7 +388,7 @@ private fun KaltGramRoot() {
                             val x = with(density) { (bounds.left - barOrigin.x).toDp() }
                             val y = with(density) { (bounds.top - barOrigin.y).toDp() }
                             Box(
-                                Modifier.align(Alignment.TopStart).offset(x, y).size(28.dp).clip(CircleShape),
+                                Modifier.align(Alignment.TopStart).offset(x - 2.dp, y - 2.dp).size(28.dp).clip(CircleShape),
                             ) {
                                 if (avatarBitmap != null) {
                                     Image(
