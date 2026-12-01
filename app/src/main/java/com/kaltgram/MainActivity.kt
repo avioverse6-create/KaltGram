@@ -26,6 +26,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import io.github.neoruaa.glasmio.ui.GlasmioButton
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.ui.GlasmioMenu
+import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
 import io.github.neoruaa.glasmio.icons.SfIcon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -435,8 +437,20 @@ private fun ProfileScreen(
             GlasmioIconButton(onClick = onQr, size = 48.dp) {
                 SfIcon("qrcode", "QR-код", tint = fg, size = 22.dp, weight = FontWeight.SemiBold)
             }
-            GlasmioIconButton(onClick = { onMenuOpenChange(!menuOpen) }, size = 48.dp) {
-                SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 21.dp, weight = FontWeight.Bold)
+            GlasmioMenu(
+                expanded = menuOpen,
+                onExpandedChange = onMenuOpenChange,
+                itemCount = 3,
+                forceBelowAnchor = true,
+                anchor = { open ->
+                    GlasmioIconButton(onClick = open, size = 48.dp) {
+                        SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 21.dp, weight = FontWeight.Bold)
+                    }
+                },
+            ) { backdrop, close ->
+                GlasmioMenuItem("Цвета профиля", { close() }, systemName = "paintpalette", backdrop = backdrop)
+                GlasmioMenuItem("Изменить имя", { close() }, systemName = "pencil", backdrop = backdrop)
+                GlasmioMenuItem("Купить Graf's", { close() }, systemName = "cart", backdrop = backdrop)
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -459,17 +473,7 @@ private fun ProfileScreen(
             ProfileAction("Настройки", GearIcon(), panel, fg, Modifier.weight(1f), onSettings)
         }
       }
-      AnimatedVisibility(visible = menuOpen, modifier = Modifier.align(Alignment.TopEnd).padding(top = 58.dp), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-        Surface(color = panel.copy(alpha = 0.94f), shape = RoundedCornerShape(24.dp), tonalElevation = 0.dp, modifier = Modifier.width(220.dp)) {
-          Column(Modifier.padding(8.dp)) {
-            listOf("Цвета профиля", "Изменить имя", "Купить Graf's").forEach { label ->
-              GlasmioButton(onClick = { onMenuOpenChange(false) }, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium) {
-                Text(label, color = fg, fontSize = 14.sp, maxLines = 1)
-              }
-            }
-          }
-        }
-      }
+
     }
 }
 
