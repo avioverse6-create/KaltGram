@@ -19,12 +19,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.neoruaa.glasmio.icons.SfIcon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -114,19 +127,20 @@ private class KaltSfIconResolver(
     }.build()
 
     private val newspaper = ImageVector.Builder("KaltNewspaper", 24.dp, 24.dp, 24f, 24f).apply {
-        path(
-            stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
-        ) {
-            moveTo(7f, 4f); lineTo(20f, 4f); curveTo(21.1f, 4f, 22f, 4.9f, 22f, 6f)
-            lineTo(22f, 18f); curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
-            lineTo(5f, 20f); curveTo(3.3f, 20f, 2f, 18.7f, 2f, 17f)
-            lineTo(2f, 7f); curveTo(2f, 5.3f, 3.3f, 4f, 5f, 4f)
-            lineTo(7f, 4f); moveTo(7f, 4f); lineTo(7f, 17f)
-            moveTo(11f, 8f); lineTo(18f, 8f)
-            moveTo(11f, 12f); lineTo(18f, 12f)
-            moveTo(11f, 16f); lineTo(16f, 16f)
-            moveTo(4f, 8f); lineTo(5f, 8f)
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            moveTo(12f, 7.5f); lineTo(13.5f, 7.5f)
+            moveTo(12f, 10.5f); lineTo(13.5f, 10.5f)
+            moveTo(4.5f, 13.5f); lineTo(12f, 13.5f)
+            moveTo(4.5f, 16.5f); lineTo(12f, 16.5f)
+            moveTo(15f, 7.5f); lineTo(18.375f, 7.5f)
+            curveTo(18.996f, 7.5f, 19.5f, 8.004f, 19.5f, 8.625f)
+            lineTo(19.5f, 18f); curveTo(19.5f, 19.243f, 18.493f, 20.25f, 17.25f, 20.25f)
+            moveTo(16.5f, 7.5f); lineTo(16.5f, 4.875f)
+            curveTo(16.5f, 4.254f, 15.996f, 3.75f, 15.375f, 3.75f)
+            lineTo(4.125f, 3.75f); curveTo(3.504f, 3.75f, 3f, 4.254f, 3f, 4.875f)
+            lineTo(3f, 18f); curveTo(3f, 19.243f, 4.007f, 20.25f, 5.25f, 20.25f)
+            lineTo(18.75f, 20.25f)
+            moveTo(6f, 7.5f); lineTo(9f, 7.5f); lineTo(9f, 10.5f); lineTo(6f, 10.5f); close()
         }
     }.build()
 
@@ -171,7 +185,11 @@ private fun KaltGramRoot() {
 
     var displayName by remember { mutableStateOf(prefs.getString("profile_name", "METADON") ?: "METADON") }
     var avatarPath by remember { mutableStateOf(prefs.getString("profile_photo", null)) }
-    var tabFontScale by remember { mutableFloatStateOf(prefs.getFloat("tab_font_scale", 1f).coerceIn(0.8f, 1.4f)) }
+    var tabFontScale by remember { mutableFloatStateOf(prefs.getFloat("tab_font_scale", 1f).coerceIn(0.8f, 1.25f)) }
+    var symbolScale by remember { mutableFloatStateOf(prefs.getFloat("symbol_scale", 1f).coerceIn(0.75f, 1.35f)) }
+    var profileMenuOpen by remember { mutableStateOf(false) }
+    var secretTapCount by remember { mutableIntStateOf(0) }
+    var secretSettingsOpen by rememberSaveable { mutableStateOf(false) }\n    var qrOpen by remember { mutableStateOf(false) }\n    var barOrigin by remember { mutableStateOf(Offset.Zero) }\n    var profileIconBounds by remember { mutableStateOf<Rect?>(null) }
     var fontPath by remember { mutableStateOf(prefs.getString("tab_font_path", null)) }
     var fontName by remember { mutableStateOf(prefs.getString("tab_font_name", null) ?: "Системный") }
     var fontError by remember { mutableStateOf<String?>(null) }
@@ -218,7 +236,7 @@ private fun KaltGramRoot() {
         }.onFailure { fontError = it.message ?: "Не удалось загрузить шрифт" }
     }
 
-    LaunchedEffect(tabFontScale) { prefs.edit().putFloat("tab_font_scale", tabFontScale).apply() }
+    LaunchedEffect(tabFontScale, symbolScale) { prefs.edit().putFloat("tab_font_scale", tabFontScale).putFloat("symbol_scale", symbolScale).apply() }
     SideEffect {
         prefs.edit().putBoolean("is_dark", isDark).putInt("accent_index", accentIndex).apply()
         val window = (view.context as? ComponentActivity)?.window
@@ -237,7 +255,7 @@ private fun KaltGramRoot() {
     GlasmioTheme(
         isDark = isDark,
         colorScheme = glasmioColorScheme(isDark = isDark, accent = accent),
-        typography = glasmioTypography(fontFamily = fontFamily),
+        typography = glasmioTypography(fontFamily = fontFamily),\n        colors = io.github.neoruaa.glasmio.core.defaultGlassColors(isDark, accent).copy(\n            container = if (isDark) Color(0xFF55555D).copy(alpha = 0.34f) else Color(0xFFFFFFFF).copy(alpha = 0.48f),\n        ),\n        appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false, glassDiffusion = 0.72f),
     ) {
         GlasmioBackdropHost(
             modifier = Modifier.fillMaxSize(),
@@ -245,9 +263,18 @@ private fun KaltGramRoot() {
             overlayContent = {
                 Box(Modifier.fillMaxSize().background(bg)) {
                     when {
+                        secretSettingsOpen -> SettingsScreen(
+                            isDark = isDark, accentIndex = accentIndex, fontName = fontName,
+                            fontScale = tabFontScale, symbolScale = symbolScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
+                            onBack = { secretSettingsOpen = false },
+                            onThemeChange = { isDark = it }, onAccentChange = { accentIndex = it },
+                            onChooseFont = { fontPicker.launch(arrayOf("font/ttf", "font/*", "application/octet-stream")) },
+                            onResetFont = { fontPath = null; fontName = "Системный"; prefs.edit().remove("tab_font_path").apply() },
+                            onFontScaleChange = { tabFontScale = it }, onSymbolScaleChange = { symbolScale = it },
+                        )
                         settingsOpen -> SettingsScreen(
                             isDark = isDark, accentIndex = accentIndex, fontName = fontName,
-                            fontScale = tabFontScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
+                            fontScale = tabFontScale, symbolScale = symbolScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
                             onBack = { settingsOpen = false },
                             onThemeChange = { isDark = it },
                             onAccentChange = { accentIndex = it },
@@ -256,13 +283,13 @@ private fun KaltGramRoot() {
                                 fontPath = null; fontName = "Системный"; fontError = null
                                 prefs.edit().remove("tab_font_path").putString("tab_font_name", "Системный").apply()
                             },
-                            onFontScaleChange = { tabFontScale = it },
+                            onFontScaleChange = { tabFontScale = it }, onSymbolScaleChange = { symbolScale = it },
                         )
                         selectedTab == KaltTab.Profile -> ProfileScreen(
                             displayName = displayName, avatar = avatarBitmap, fg = fg, muted = muted, panel = panel,
                             onChoosePhoto = { photoPicker.launch(arrayOf("image/*")) },
                             onEdit = { nameDraft = displayName; editName = true },
-                            onSettings = { settingsOpen = true },
+                            onSettings = { settingsOpen = true }, menuOpen = profileMenuOpen, onMenuOpenChange = { profileMenuOpen = it }, onQr = { qrOpen = true },
                         )
                         selectedTab == KaltTab.Chats -> EmptySection("Чаты", "Ваши переписки будут здесь", fg, muted)
                         selectedTab == KaltTab.Contacts -> EmptySection("Контакты", "Ваши контакты будут здесь", fg, muted)
@@ -270,7 +297,7 @@ private fun KaltGramRoot() {
                     }
 
                     Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().onGloballyPositioned { barOrigin = it.positionInWindow() }
                             .padding(start = 26.dp, end = 26.dp, bottom = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -289,10 +316,27 @@ private fun KaltGramRoot() {
                                         )
                                     },
                                     selectedKey = selectedTab,
-                                    onSelected = { selectedTab = it; settingsOpen = false },
+                                    onSelected = { selectedTab = it; settingsOpen = false; secretSettingsOpen = false },
+                                    onReselect = { key -> if (key == KaltTab.Profile) { secretTapCount++; if (secretTapCount >= 10) { secretSettingsOpen = true; secretTapCount = 0 } } },
                                     onExpand = {},
                                     compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
                                     compactSize = 44.dp,
+                                    onItemIconBoundsChanged = { key, bounds ->
+                                        if (key == KaltTab.Profile) profileIconBounds = bounds
+                                    },
+                                )
+                            }
+                        }
+                        if (avatarBitmap != null) {
+                            val bounds = profileIconBounds
+                            if (bounds != null) {
+                                val x = with(density) { (bounds.left - barOrigin.x).toDp() }
+                                val y = with(density) { (bounds.top - barOrigin.y).toDp() }
+                                Image(
+                                    bitmap = avatarBitmap,
+                                    contentDescription = "Аватар профиля",
+                                    modifier = Modifier.offset(x, y).size(22.dp).clip(CircleShape),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                                 )
                             }
                         }
@@ -302,6 +346,14 @@ private fun KaltGramRoot() {
         )
     }
 
+    if (qrOpen) {
+        AlertDialog(
+            onDismissRequest = { qrOpen = false },
+            title = { Text("QR-код профиля") },
+            text = { Text(displayName) },
+            confirmButton = { TextButton(onClick = { qrOpen = false }) { Text("Закрыть") } },
+        )
+    }
     if (editName) {
         AlertDialog(
             onDismissRequest = { editName = false },
@@ -331,16 +383,29 @@ private fun ProfileScreen(
     fg: Color,
     muted: Color,
     panel: Color,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
+    onQr: () -> Unit,
     onChoosePhoto: () -> Unit,
     onEdit: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 14.dp).padding(top = 24.dp, bottom = 112.dp),
+    Box(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 14.dp)) {
+      Column(
+        Modifier.fillMaxSize().padding(top = 8.dp, bottom = 112.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+      ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            GlasmioIconButton(onClick = onQr, size = 48.dp) {
+                SfIcon("qrcode", "QR-код", tint = fg, size = 22.dp, weight = FontWeight.SemiBold)
+            }
+            GlasmioIconButton(onClick = { onMenuOpenChange(!menuOpen) }, size = 48.dp) {
+                SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 21.dp, weight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
         Box(
-            Modifier.size(96.dp).clip(CircleShape).background(Color(0xFFE95F86)).clickable(onClick = onChoosePhoto),
+            Modifier.size(108.dp).clip(CircleShape).background(Color(0xFFE95F86)).clickable(onClick = onChoosePhoto),
             contentAlignment = Alignment.Center,
         ) {
             if (avatar != null) Image(avatar, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -351,12 +416,24 @@ private fun ProfileScreen(
         }
         Spacer(Modifier.height(18.dp))
         Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.height(46.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Spacer(Modifier.height(34.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             ProfileAction("Выбрать фото", CameraPlusIcon(), panel, fg, Modifier.weight(1f), onChoosePhoto)
             ProfileAction("Изменить", PencilIcon(), panel, fg, Modifier.weight(1f), onEdit)
             ProfileAction("Настройки", GearIcon(), panel, fg, Modifier.weight(1f), onSettings)
         }
+      }
+      AnimatedVisibility(visible = menuOpen, modifier = Modifier.align(Alignment.TopEnd).padding(top = 58.dp), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+        Surface(color = panel.copy(alpha = 0.94f), shape = RoundedCornerShape(24.dp), tonalElevation = 0.dp, modifier = Modifier.width(220.dp)) {
+          Column(Modifier.padding(8.dp)) {
+            listOf("Цвета профиля", "Изменить имя", "Купить Graf's").forEach { label ->
+              GlasmioButton(onClick = { onMenuOpenChange(false) }, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium) {
+                Text(label, color = fg, fontSize = 14.sp, maxLines = 1)
+              }
+            }
+          }
+        }
+      }
     }
 }
 
@@ -364,24 +441,22 @@ private fun ProfileScreen(
 private fun ProfileAction(
     label: String, icon: ImageVector, panel: Color, fg: Color, modifier: Modifier, onClick: () -> Unit,
 ) {
-    Column(
-        modifier.height(76.dp).clip(RoundedCornerShape(22.dp)).background(panel).clickable(onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    GlasmioButton(onClick = onClick, modifier = modifier.height(64.dp), size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(21.dp))
+            Spacer(Modifier.height(3.dp))
+            Text(label, color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
     }
 }
 
 @Composable
 private fun SettingsScreen(
-    isDark: Boolean, accentIndex: Int, fontName: String, fontScale: Float, fontError: String?,
+    isDark: Boolean, accentIndex: Int, fontName: String, fontScale: Float, symbolScale: Float, fontError: String?,
     fg: Color, muted: Color, panel: Color, onBack: () -> Unit, onThemeChange: (Boolean) -> Unit,
     onAccentChange: (Int) -> Unit, onChooseFont: () -> Unit, onResetFont: () -> Unit,
     onFontScaleChange: (Float) -> Unit,
+    onSymbolScaleChange: (Float) -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -434,7 +509,7 @@ private fun SettingsScreen(
                 Text("Размер подписей", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Text("${(fontScale * 100).roundToInt()}%", color = muted)
             }
-            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f)
+            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.25f)\n            Spacer(Modifier.height(12.dp))\n            Row(verticalAlignment = Alignment.CenterVertically) { Text("Размер символов", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text("${(symbolScale * 100).roundToInt()}%", color = muted) }\n            Slider(value = symbolScale, onValueChange = onSymbolScaleChange, valueRange = 0.75f..1.35f)\n            Spacer(Modifier.height(12.dp))\n            Row(verticalAlignment = Alignment.CenterVertically) { Text("Размер символов", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text("${(symbolScale * 100).roundToInt()}%", color = muted) }\n            Slider(value = symbolScale, onValueChange = onSymbolScaleChange, valueRange = 0.75f..1.35f)
         }
     }
 }
