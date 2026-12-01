@@ -346,16 +346,6 @@ private fun KaltGramRoot() {
                                             }
                                         } else secretTapCount = 0
                                     },
-                                    onReselect = { key ->
-                                        if (key == KaltTab.Profile) {
-                                            secretTapCount++
-                                            if (secretTapCount >= 10) {
-                                                secretSettingsOpen = true
-                                                settingsOpen = false
-                                                secretTapCount = 0
-                                            }
-                                        }
-                                    },
                                     onExpand = {},
                                     compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
                                     compactSize = 44.dp,
@@ -365,17 +355,29 @@ private fun KaltGramRoot() {
                                 )
                             }
                         }
-                        if (avatarBitmap != null) {
-                            val bounds = profileIconBounds
-                            if (bounds != null) {
-                                val x = with(density) { (bounds.left - barOrigin.x).toDp() }
-                                val y = with(density) { (bounds.top - barOrigin.y).toDp() }
-                                Image(
-                                    bitmap = avatarBitmap,
-                                    contentDescription = "Аватар профиля",
-                                    modifier = Modifier.offset(x, y).size(22.dp).clip(CircleShape),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                )
+                        val bounds = profileIconBounds
+                        if (bounds != null && KaltTab.Profile in tabOrder) {
+                            val x = with(density) { (bounds.left - barOrigin.x).toDp() }
+                            val y = with(density) { (bounds.top - barOrigin.y).toDp() }
+                            Box(
+                                Modifier.offset(x, y).size(22.dp).clip(CircleShape)
+                                    .clickable {
+                                        secretTapCount++
+                                        if (secretTapCount >= 10) {
+                                            secretSettingsOpen = true
+                                            settingsOpen = false
+                                            secretTapCount = 0
+                                        }
+                                    },
+                            ) {
+                                if (avatarBitmap != null) {
+                                    Image(
+                                        bitmap = avatarBitmap,
+                                        contentDescription = "Аватар профиля",
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    )
+                                }
                             }
                         }
                     }
