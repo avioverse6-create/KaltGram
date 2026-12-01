@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
@@ -299,21 +300,16 @@ private fun KaltGramRoot() {
         GlasmioBackdropHost(
             modifier = Modifier.fillMaxSize(),
             sampledContent = {
-                Box(Modifier.fillMaxSize().background(bg)) {
-                    // Record the real profile image beneath the glass controls.
-                    if (selectedTab == KaltTab.Profile && avatarBitmap != null) {
-                        Image(
-                            bitmap = avatarBitmap,
-                            contentDescription = null,
-                            modifier = Modifier.align(Alignment.TopCenter)
-                                .padding(top = 118.dp)
-                                .size(220.dp)
-                                .blur(28.dp)
-                                .alpha(0.72f),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                // A neutral ambient source for Glasmio's real lens/refraction materials.
+                // Never put profile photos in the global backdrop: every glass control samples it.
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.linearGradient(
+                            if (isDark) listOf(Color(0xFF080A10), Color(0xFF10131A), Color(0xFF050608))
+                            else listOf(Color(0xFFF7F8FC), Color(0xFFE9EDF4), Color(0xFFFFFFFF))
                         )
-                    }
-                }
+                    )
+                )
             },
             overlayContent = {
                 Box(Modifier.fillMaxSize().background(bg)) {
@@ -488,13 +484,8 @@ private fun ProfileScreen(
         var verticalDrag by remember { mutableFloatStateOf(0f) }
         val avatarSize by animateDpAsState(
             targetValue = if (avatarExpanded && avatar != null) maxWidth else 108.dp,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f),
             label = "profileAvatarSize",
-        )
-        val avatarCorner by animateDpAsState(
-            targetValue = if (avatarExpanded && avatar != null) 24.dp else 54.dp,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
-            label = "profileAvatarCorner",
         )
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 112.dp),
@@ -512,7 +503,7 @@ private fun ProfileScreen(
                     emphasis = GlassEmphasis.Regular,
                     sampleBackdrop = true,
                 ) {
-                    SvgOutlineIcon(QrSvgPaths, Modifier.size(26.dp), fg, filledPathIndices = setOf(1))
+                    SvgOutlineIcon(QrSvgPaths, Modifier.align(Alignment.Center).size(26.dp), fg, filledPathIndices = setOf(1))
                 }
                 GlasmioMenu(
                     expanded = menuOpen,
@@ -527,7 +518,7 @@ private fun ProfileScreen(
                             emphasis = GlassEmphasis.Regular,
                             sampleBackdrop = true,
                         ) {
-                            SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 25.dp, weight = FontWeight.Normal)
+                            SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", modifier = Modifier.align(Alignment.Center), tint = fg, size = 25.dp, weight = FontWeight.Normal)
                         }
                     },
                 ) { backdrop, close ->
@@ -537,70 +528,80 @@ private fun ProfileScreen(
                 }
             }
 
-            Spacer(Modifier.height(26.dp))
-            Box(
-                Modifier
-                    .size(avatarSize)
-                    .clip(RoundedCornerShape(avatarCorner))
-                    .background(Color(0xFFE95F86))
-                    .pointerInput(avatar, avatarExpanded) {
-                        detectVerticalDragGestures(
-                            onVerticalDrag = { change, dragAmount ->
-                                verticalDrag += dragAmount
-                                if (verticalDrag > 36f && avatar != null && !avatarExpanded) avatarExpanded = true
-                                if (verticalDrag < -36f && avatarExpanded) avatarExpanded = false
-                                change.consume()
-                            },
-                            onDragEnd = { verticalDrag = 0f },
-                            onDragCancel = { verticalDrag = 0f },
-                        )
-                    }
-                    .clickable {
-                        if (avatar == null) onChoosePhoto() else avatarExpanded = !avatarExpanded
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (avatar != null) {
-                    if (avatarExpanded) {
-                        Image(
-                            bitmap = avatar,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize()
-                                .graphicsLayer { scaleY = -1f }
-                                .blur(18.dp)
-                                .alpha(0.62f),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        )
-                    }
+            Spacer(Modifier.height(18.dp))
+            if (avatarExpanded && avatar != null) {
+                // The enlarged profile hero owns its own mirrored photo backdrop.
+                // It ends at the data card and cannot leak into Settings or other screens.
+                Box(
+                    Modifier.fillMaxWidth().height(avatarSize + 226.dp),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
                     Image(
                         bitmap = avatar,
-                        contentDescription = "Аватар профиля",
-                        modifier = if (avatarExpanded) {
-                            Modifier.fillMaxSize().padding(12.dp).clip(RoundedCornerShape(16.dp))
-                        } else Modifier.fillMaxSize(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                            .graphicsLayer { scaleX = 1.18f; scaleY = 1.18f }
+                            .blur(30.dp)
+                            .alpha(0.68f),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
-                } else {
-                    Text(
-                        displayName.trim().split(Regex("\\s+")).mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase().ifBlank { "ME" },
-                        color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium,
-                    )
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            bitmap = avatar,
+                            contentDescription = "Аватар профиля",
+                            modifier = Modifier.size(avatarSize),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("@username", color = muted, fontSize = 13.sp, maxLines = 1)
+                        Spacer(Modifier.height(22.dp))
+                        ProfileActionsRow(fg, muted, onChoosePhoto, onStory, onSettings)
+                    }
                 }
-            }
-
-            Spacer(Modifier.height(18.dp))
-            Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("@username", color = muted, fontSize = 13.sp, maxLines = 1)
-            Spacer(Modifier.height(28.dp))
-
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Top,
-            ) {
-                ProfileAction("Фото", fg, muted, onChoosePhoto, CameraSvgPaths)
-                ProfileAction("История", fg, muted, onStory, StorySvgPaths)
-                ProfileAction("Настройки", fg, muted, onSettings, SettingsSvgPaths)
+            } else {
+                Box(
+                    Modifier.size(avatarSize)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE95F86))
+                        .pointerInput(avatar, avatarExpanded) {
+                            detectVerticalDragGestures(
+                                onVerticalDrag = { change, dragAmount ->
+                                    verticalDrag += dragAmount
+                                    if (verticalDrag > 36f && avatar != null) avatarExpanded = true
+                                    change.consume()
+                                },
+                                onDragEnd = { verticalDrag = 0f },
+                                onDragCancel = { verticalDrag = 0f },
+                            )
+                        }
+                        .clickable {
+                            if (avatar == null) onChoosePhoto() else avatarExpanded = true
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (avatar != null) {
+                        Image(
+                            bitmap = avatar,
+                            contentDescription = "Аватар профиля",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
+                    } else {
+                        Text(
+                            displayName.trim().split(Regex("\\s+")).mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase().ifBlank { "ME" },
+                            color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("@username", color = muted, fontSize = 13.sp, maxLines = 1)
+                Spacer(Modifier.height(28.dp))
+                ProfileActionsRow(fg, muted, onChoosePhoto, onStory, onSettings)
             }
 
             Spacer(Modifier.height(26.dp))
@@ -621,6 +622,25 @@ private fun ProfileScreen(
 }
 
 @Composable
+private fun ProfileActionsRow(
+    fg: Color,
+    muted: Color,
+    onChoosePhoto: () -> Unit,
+    onStory: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Top,
+    ) {
+        ProfileAction("Фото", fg, muted, onChoosePhoto, CameraSvgPaths)
+        ProfileAction("История", fg, muted, onStory, StorySvgPaths)
+        ProfileAction("Настройки", fg, muted, onSettings, SettingsSvgPaths)
+    }
+}
+
+@Composable
 private fun ProfileAction(label: String, fg: Color, muted: Color, onClick: () -> Unit, paths: List<String>) {
     Column(
         modifier = Modifier.widthIn(min = 76.dp, max = 96.dp),
@@ -633,7 +653,7 @@ private fun ProfileAction(label: String, fg: Color, muted: Color, onClick: () ->
             emphasis = GlassEmphasis.Regular,
             sampleBackdrop = true,
         ) {
-            SvgOutlineIcon(paths, Modifier.size(28.dp), fg)
+            SvgOutlineIcon(paths, Modifier.align(Alignment.Center).size(28.dp), fg)
         }
         Spacer(Modifier.height(6.dp))
         Text(label, color = muted, fontSize = 10.sp, fontWeight = FontWeight.Normal, maxLines = 1, softWrap = false)
