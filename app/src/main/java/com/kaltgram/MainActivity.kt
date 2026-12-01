@@ -1,5 +1,6 @@
 package com.kaltgram
 
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -16,11 +17,15 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -283,7 +288,7 @@ private fun KaltGramRoot() {
         colorScheme = glasmioColorScheme(isDark = isDark, accent = accent),
         typography = glasmioTypography(fontFamily = fontFamily),
         colors = io.github.neoruaa.glasmio.core.defaultGlassColors(isDark, accent).copy(
-            container = if (isDark) Color(0xFFD8DEEA).copy(alpha = 0.14f) else Color(0xFFFFFFFF).copy(alpha = 0.28f),
+            container = if (isDark) Color(0xFFE7ECF5).copy(alpha = 0.30f) else Color(0xFFFFFFFF).copy(alpha = 0.38f),
         ),
         appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false),
     ) {
@@ -326,7 +331,13 @@ private fun KaltGramRoot() {
                         selectedTab == KaltTab.Profile -> ProfileScreen(
                             displayName = displayName, avatar = avatarBitmap, fg = fg, muted = muted, panel = panel,
                             onChoosePhoto = { photoPicker.launch(arrayOf("image/*")) },
-                            onEdit = { nameDraft = displayName; editName = true },
+                            onShare = {
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, "Профиль $displayName в KaltGram")
+                                }
+                                context.startActivity(Intent.createChooser(share, "Поделиться профилем"))
+                            },
                             onSettings = { settingsOpen = true }, menuOpen = profileMenuOpen, onMenuOpenChange = { profileMenuOpen = it }, onQr = { qrOpen = true },
                         )
                         selectedTab == KaltTab.Chats -> EmptySection("Чаты", "Ваши переписки будут здесь", fg, muted)
@@ -337,7 +348,7 @@ private fun KaltGramRoot() {
 
                     Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                            .padding(start = 26.dp, end = 26.dp, bottom = 8.dp)
                             .onGloballyPositioned { barOrigin = it.positionInWindow() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -385,10 +396,10 @@ private fun KaltGramRoot() {
                         }
                         val bounds = profileIconBounds
                         if (bounds != null && KaltTab.Profile in tabOrder) {
-                            val x = with(density) { (bounds.left - barOrigin.x).toDp() }
-                            val y = with(density) { (bounds.top - barOrigin.y).toDp() }
+                            val x = with(density) { (bounds.left - barOrigin.x + (bounds.width - 24.dp.toPx()) / 2f).toDp() }
+                            val y = with(density) { (bounds.top - barOrigin.y + (bounds.height - 24.dp.toPx()) / 2f).toDp() }
                             Box(
-                                Modifier.align(Alignment.TopStart).offset(x - 2.dp, y - 2.dp).size(28.dp).clip(CircleShape),
+                                Modifier.align(Alignment.TopStart).offset(x, y).size(24.dp).clip(CircleShape),
                             ) {
                                 if (avatarBitmap != null) {
                                     Image(
@@ -447,100 +458,152 @@ private fun ProfileScreen(
     onMenuOpenChange: (Boolean) -> Unit,
     onQr: () -> Unit,
     onChoosePhoto: () -> Unit,
-    onEdit: () -> Unit,
+    onShare: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 14.dp)) {
-      Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 112.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            GlasmioIconButton(onClick = onQr, size = 42.dp) {
-                SvgOutlineIcon(QrSvgPaths, Modifier.size(22.dp), fg)
-            }
-            GlasmioMenu(
-                expanded = menuOpen,
-                onExpandedChange = onMenuOpenChange,
-                itemCount = 3,
-                forceBelowAnchor = true,
-                anchor = { open ->
-                    GlasmioIconButton(onClick = open, size = 42.dp) {
-                        SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 21.dp, weight = FontWeight.Bold)
-                    }
-                },
-            ) { backdrop, close ->
-                GlasmioMenuItem("Цвета профиля", { close() }, systemName = "paintpalette", backdrop = backdrop)
-                GlasmioMenuItem("Изменить имя", { close() }, systemName = "pencil", backdrop = backdrop)
-                GlasmioMenuItem("Купить Graf's", { close() }, systemName = "cart", backdrop = backdrop)
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Box(
-            Modifier.size(108.dp).clip(CircleShape).background(Color(0xFFE95F86)).clickable(onClick = onChoosePhoto),
-            contentAlignment = Alignment.Center,
+    BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
+        var avatarExpanded by rememberSaveable { mutableStateOf(false) }
+        var verticalDrag by remember { mutableFloatStateOf(0f) }
+        val avatarSize by animateDpAsState(
+            targetValue = if (avatarExpanded && avatar != null) maxWidth else 108.dp,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            label = "profileAvatarSize",
+        )
+        val avatarCorner by animateDpAsState(
+            targetValue = if (avatarExpanded && avatar != null) 24.dp else 54.dp,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
+            label = "profileAvatarCorner",
+        )
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 112.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (avatar != null) Image(avatar, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else Text(
-                displayName.trim().split(Regex("\\s+")).mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase().ifBlank { "ME" },
-                color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-            )
-        }
-        Spacer(Modifier.height(18.dp))
-        Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        Spacer(Modifier.height(34.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ProfileAction("Фото", panel, fg, Modifier.weight(1f), onChoosePhoto, svgPaths = CameraSvgPaths)
-            ProfileAction("Изменить", panel, fg, Modifier.weight(1f), onEdit, icon = PencilIcon())
-            ProfileAction("Настройки", panel, fg, Modifier.weight(1f), onSettings, svgPaths = SettingsSvgPaths)
-        }
-        Spacer(Modifier.height(18.dp))
-        GlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            emphasis = GlassEmphasis.Regular,
-            sampleBackdrop = true,
-        ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
-                Text("+144 444 44", color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(14.dp))
-                Text("Описание профиля", color = muted, fontSize = 13.sp)
-                Spacer(Modifier.height(14.dp))
-                Text("@username", color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Row(
+                Modifier.fillMaxWidth().height(42.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).background(panel).clickable(onClick = onQr),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SvgOutlineIcon(QrSvgPaths, Modifier.size(22.dp), fg, filledPathIndices = setOf(1))
+                }
+                GlasmioMenu(
+                    expanded = menuOpen,
+                    onExpandedChange = onMenuOpenChange,
+                    itemCount = 3,
+                    forceBelowAnchor = true,
+                    anchor = { open ->
+                        Box(
+                            Modifier.size(42.dp).clip(CircleShape).background(panel).clickable(onClick = open),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 21.dp, weight = FontWeight.Normal)
+                        }
+                    },
+                ) { backdrop, close ->
+                    GlasmioMenuItem("Цвета профиля", { close() }, systemName = "paintpalette", backdrop = backdrop)
+                    GlasmioMenuItem("Изменить имя", { close() }, systemName = "pencil", backdrop = backdrop)
+                    GlasmioMenuItem("Купить Graf's", { close() }, systemName = "cart", backdrop = backdrop)
+                }
             }
-        }
-      }
 
+            Spacer(Modifier.height(26.dp))
+            Box(
+                Modifier
+                    .size(avatarSize)
+                    .clip(RoundedCornerShape(avatarCorner))
+                    .background(Color(0xFFE95F86))
+                    .pointerInput(avatar, avatarExpanded) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                verticalDrag += dragAmount
+                                if (verticalDrag < -36f && avatar != null) avatarExpanded = true
+                                if (verticalDrag > 36f) avatarExpanded = false
+                                change.consume()
+                            },
+                            onDragEnd = { verticalDrag = 0f },
+                            onDragCancel = { verticalDrag = 0f },
+                        )
+                    }
+                    .clickable {
+                        if (avatar == null) onChoosePhoto() else avatarExpanded = !avatarExpanded
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (avatar != null) {
+                    Image(
+                        bitmap = avatar,
+                        contentDescription = "Аватар профиля",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    )
+                } else {
+                    Text(
+                        displayName.trim().split(Regex("\\s+")).mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase().ifBlank { "ME" },
+                        color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text("@username", color = muted, fontSize = 13.sp, maxLines = 1)
+            Spacer(Modifier.height(28.dp))
+
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Top,
+            ) {
+                ProfileAction("Фото", fg, onChoosePhoto, CameraSvgPaths)
+                ProfileAction("Поделиться", fg, onShare, ShareSvgPaths)
+                ProfileAction("Настройки", fg, onSettings, SettingsSvgPaths)
+            }
+
+            Spacer(Modifier.height(26.dp))
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(panel)
+                    .padding(horizontal = 18.dp),
+            ) {
+                ProfileDataRow("Номер телефона", "+144 444 44", fg, muted)
+                HorizontalDivider(color = muted.copy(alpha = 0.22f), thickness = 0.7.dp)
+                ProfileDataRow("Описание", "Описание профиля", fg, muted)
+                HorizontalDivider(color = muted.copy(alpha = 0.22f), thickness = 0.7.dp)
+                ProfileDataRow("Имя пользователя", "@username", fg, muted)
+            }
+        }
     }
 }
 
 @Composable
-private fun ProfileAction(
-    label: String,
-    panel: Color,
-    fg: Color,
-    modifier: Modifier,
-    onClick: () -> Unit,
-    icon: ImageVector? = null,
-    svgPaths: List<String> = emptyList(),
-) {
-    GlassSurface(
-        modifier = modifier.aspectRatio(1f),
-        shape = RoundedCornerShape(18.dp),
-        emphasis = GlassEmphasis.Regular,
-        sampleBackdrop = true,
+private fun ProfileAction(label: String, fg: Color, onClick: () -> Unit, paths: List<String>) {
+    Column(
+        modifier = Modifier.widthIn(min = 76.dp, max = 96.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick),
+            Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF25252B)).clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                if (svgPaths.isNotEmpty()) SvgOutlineIcon(svgPaths, Modifier.size(23.dp), fg)
-                else if (icon != null) Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.height(7.dp))
-                Text(label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-            }
+            SvgOutlineIcon(paths, Modifier.size(24.dp), fg, filledPathIndices = if (paths === ShareSvgPaths) setOf(1) else emptySet())
         }
+        Spacer(Modifier.height(7.dp))
+        Text(label, color = mutedProfileLabel(fg), fontSize = 11.sp, fontWeight = FontWeight.Normal, maxLines = 1, softWrap = false)
+    }
+}
+
+private fun mutedProfileLabel(fg: Color): Color = fg.copy(alpha = 0.68f)
+
+@Composable
+private fun ProfileDataRow(label: String, value: String, fg: Color, muted: Color) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 15.dp)) {
+        Text(label, color = muted, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+        Spacer(Modifier.height(5.dp))
+        Text(value, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -639,20 +702,33 @@ private val SettingsSvgPaths = listOf(
     """M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z""",
     """M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"""
 )
+private val ShareSvgPaths = listOf(
+    """M18 8a3 3 0 1 0-2.83-4""",
+    """M6 13l9-5M6 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"""
+)
+
 private val QrSvgPaths = listOf(
     """M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z""",
     """M6.75 6.75h.75v.75h-.75v-.75ZM6.75 16.5h.75v.75h-.75v-.75ZM16.5 6.75h.75v.75h-.75v-.75ZM13.5 13.5h.75v.75h-.75v-.75ZM13.5 19.5h.75v.75h-.75v-.75ZM19.5 13.5h.75v.75h-.75v-.75ZM19.5 19.5h.75v.75h-.75v-.75ZM16.5 16.5h.75v.75h-.75v-.75Z"""
 )
 
 @Composable
-private fun SvgOutlineIcon(paths: List<String>, modifier: Modifier = Modifier, tint: Color) {
+private fun SvgOutlineIcon(
+    paths: List<String>,
+    modifier: Modifier = Modifier,
+    tint: Color,
+    filledPathIndices: Set<Int> = emptySet(),
+) {
     val parsed = remember(paths) { paths.map { PathParser().parsePathString(it).toPath() } }
     Canvas(modifier = modifier) {
         val scaleX = size.width / 24f
         val scaleY = size.height / 24f
         withTransform({ scale(scaleX, scaleY) }) {
-            val stroke = Stroke(width = 1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = StrokeJoin.Round)
-            parsed.forEach { drawPath(it, color = tint, style = stroke) }
+            val stroke = Stroke(width = 1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            parsed.forEachIndexed { index, path ->
+                if (index in filledPathIndices) drawPath(path, color = tint)
+                else drawPath(path, color = tint, style = stroke)
+            }
         }
     }
 }
