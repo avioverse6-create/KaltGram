@@ -1,5 +1,6 @@
 package com.kaltgram
 
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -9,47 +10,31 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -65,50 +50,91 @@ import io.github.neoruaa.glasmio.icons.SfSymbol
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
 import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 import java.io.File
-import java.io.IOException
 import kotlin.math.roundToInt
 
-private val KaltBlack = Color(0xFF050505)
-private val Panel = Color(0xFF151518)
-private val Muted = Color(0xFF98989F)
+private val DarkBg = Color(0xFF000000)
+private val LightBg = Color(0xFFF4F4F6)
+private val DarkPanel = Color(0xFF202024)
+private val LightPanel = Color(0xFFFFFFFF)
+private val DarkText = Color(0xFFFFFFFF)
+private val LightText = Color(0xFF111114)
+private val DarkMuted = Color(0xFF85858D)
+private val LightMuted = Color(0xFF777780)
+private val AccentOptions = listOf(
+    "Синий" to Color(0xFF0A84FF),
+    "Голубой" to Color(0xFF32ADE6),
+    "Фиолетовый" to Color(0xFFAF52DE),
+    "Розовый" to Color(0xFFFF2D55),
+    "Красный" to Color(0xFFFF3B30),
+    "Оранжевый" to Color(0xFFFF9500),
+    "Жёлтый" to Color(0xFFFFCC00),
+    "Зелёный" to Color(0xFF34C759),
+    "Бирюзовый" to Color(0xFF30B0C7),
+    "Белый" to Color(0xFFFFFFFF),
+)
 
 private enum class KaltTab(val label: String, val symbol: SfSymbol) {
     Chats("Чаты", SfSymbol.Layers),
     Contacts("Контакты", SfSymbol.PersonFilled),
+    Feed("Лента", SfSymbol.InfoCircle),
     Profile("Профиль", SfSymbol.House),
 }
 
-/**
- * Glasmio resolves these names through its icon-provider extension point.
- * The vectors are monochrome SF-style outlines, so the glass renderer tints them
- * normally instead of layering a second set of glyphs into its sampled backdrop.
- */
 private class KaltSfIconResolver(
     private val chats: ImageVector,
     private val contacts: ImageVector,
 ) : GlasmioIconResolver {
-    private val profile = ImageVector.Builder("KaltProfile", 24.dp, 24.dp, 24f, 24f).apply {
+    private val avatar = ImageVector.Builder("KaltAvatarTab", 24.dp, 24.dp, 24f, 24f).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 1f)
+            curveTo(5.92f, 1f, 1f, 5.92f, 1f, 12f)
+            curveTo(1f, 18.08f, 5.92f, 23f, 12f, 23f)
+            curveTo(18.08f, 23f, 23f, 18.08f, 23f, 12f)
+            curveTo(23f, 5.92f, 18.08f, 1f, 12f, 1f)
+            close()
+        }
         path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.8f,
+            fill = SolidColor(Color.White),
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 0.7f,
             strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
         ) {
-            moveTo(12f, 12f)
-            curveTo(14.2f, 12f, 16f, 10.2f, 16f, 8f)
-            curveTo(16f, 5.8f, 14.2f, 4f, 12f, 4f)
-            curveTo(9.8f, 4f, 8f, 5.8f, 8f, 8f)
-            curveTo(8f, 10.2f, 9.8f, 12f, 12f, 12f)
-            moveTo(4.5f, 20f)
-            curveTo(5f, 16.3f, 7.7f, 14.3f, 12f, 14.3f)
-            curveTo(16.3f, 14.3f, 19f, 16.3f, 19.5f, 20f)
+            moveTo(12f, 6f)
+            curveTo(9.9f, 6f, 8.2f, 7.7f, 8.2f, 9.8f)
+            curveTo(8.2f, 11.9f, 9.9f, 13.6f, 12f, 13.6f)
+            curveTo(14.1f, 13.6f, 15.8f, 11.9f, 15.8f, 9.8f)
+            curveTo(15.8f, 7.7f, 14.1f, 6f, 12f, 6f)
+            close()
+            moveTo(5.8f, 19.2f)
+            curveTo(6.7f, 16.4f, 8.8f, 14.9f, 12f, 14.9f)
+            curveTo(15.2f, 14.9f, 17.3f, 16.4f, 18.2f, 19.2f)
+            curveTo(14.6f, 22.1f, 9.4f, 22.1f, 5.8f, 19.2f)
+            close()
+        }
+    }.build()
+
+    private val newspaper = ImageVector.Builder("KaltNewspaper", 24.dp, 24.dp, 24f, 24f).apply {
+        path(
+            stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(7f, 4f); lineTo(20f, 4f); curveTo(21.1f, 4f, 22f, 4.9f, 22f, 6f)
+            lineTo(22f, 18f); curveTo(22f, 19.1f, 21.1f, 20f, 20f, 20f)
+            lineTo(5f, 20f); curveTo(3.3f, 20f, 2f, 18.7f, 2f, 17f)
+            lineTo(2f, 7f); curveTo(2f, 5.3f, 3.3f, 4f, 5f, 4f)
+            lineTo(7f, 4f); moveTo(7f, 4f); lineTo(7f, 17f)
+            moveTo(11f, 8f); lineTo(18f, 8f)
+            moveTo(11f, 12f); lineTo(18f, 12f)
+            moveTo(11f, 16f); lineTo(16f, 16f)
+            moveTo(4f, 8f); lineTo(5f, 8f)
         }
     }.build()
 
     override fun resolve(systemName: String): ImageVector? = when (systemName) {
         "square.3.layers.3d" -> chats
         "person.fill" -> contacts
-        "house" -> profile
+        "house" -> avatar
+        "info.circle" -> newspaper
         else -> null
     }
 }
@@ -116,18 +142,12 @@ private class KaltSfIconResolver(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         window.isStatusBarContrastEnforced = false
         window.isNavigationBarContrastEnforced = false
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
-
         setContent { KaltGramRoot() }
     }
 }
@@ -135,127 +155,141 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun KaltGramRoot() {
     val context = LocalContext.current
+    val view = LocalView.current
     val prefs = remember(context) {
         context.getSharedPreferences("kaltgram_interface", android.content.Context.MODE_PRIVATE)
     }
     var selectedTab by rememberSaveable { mutableStateOf(KaltTab.Chats) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var isDark by remember { mutableStateOf(prefs.getBoolean("is_dark", true)) }
+    var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_index", 0).coerceIn(0, AccentOptions.lastIndex)) }
+    val accent = AccentOptions[accentIndex].second
+    val bg = if (isDark) DarkBg else LightBg
+    val panel = if (isDark) DarkPanel else LightPanel
+    val fg = if (isDark) DarkText else LightText
+    val muted = if (isDark) DarkMuted else LightMuted
+
+    var displayName by remember { mutableStateOf(prefs.getString("profile_name", "METADON") ?: "METADON") }
+    var avatarPath by remember { mutableStateOf(prefs.getString("profile_photo", null)) }
     var tabFontScale by remember { mutableFloatStateOf(prefs.getFloat("tab_font_scale", 1f).coerceIn(0.8f, 1.4f)) }
     var fontPath by remember { mutableStateOf(prefs.getString("tab_font_path", null)) }
     var fontName by remember { mutableStateOf(prefs.getString("tab_font_name", null) ?: "Системный") }
     var fontError by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf(false) }
+    var nameDraft by remember { mutableStateOf(displayName) }
 
     val customTypeface = remember(fontPath) {
-        fontPath?.let { path -> runCatching { Typeface.createFromFile(File(path)) }.getOrNull() }
+        fontPath?.let { runCatching { Typeface.createFromFile(File(it)) }.getOrNull() }
     }
-    val fontFamily = remember(customTypeface) {
-        customTypeface?.let { FontFamily(it) } ?: FontFamily.Default
+    val fontFamily = remember(customTypeface) { customTypeface?.let { FontFamily(it) } ?: FontFamily.Default }
+    val avatarBitmap = remember(avatarPath) {
+        avatarPath?.let { path -> runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
     }
 
-    val fontPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                val target = File(context.filesDir, "kaltgram-tabbar-font.ttf")
-                context.contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "Не удалось открыть файл" }
-                    target.outputStream().use { output ->
-                        val buffer = ByteArray(8 * 1024)
-                        var total = 0L
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= 20L * 1024L * 1024L) { "Файл слишком большой (максимум 20 МБ)" }
-                            output.write(buffer, 0, count)
-                        }
-                    }
-                }
-                // Validate the font before saving its path; a broken file never replaces
-                // the last working selection.
-                Typeface.createFromFile(target)
-                target.absolutePath
-            }.onSuccess { path ->
-                fontPath = path
-                fontName = uri.lastPathSegment?.substringAfterLast('/')?.take(48) ?: "Пользовательский TTF"
-                prefs.edit().putString("tab_font_path", path).putString("tab_font_name", fontName).apply()
-                fontError = null
-            }.onFailure { error ->
-                fontError = error.message ?: "Не удалось загрузить шрифт"
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val target = File(context.filesDir, "kaltgram-profile-avatar")
+            context.contentResolver.openInputStream(uri).use { input ->
+                requireNotNull(input) { "Не удалось открыть изображение" }
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+            BitmapFactory.decodeFile(target.absolutePath) ?: error("Файл не является изображением")
+            target.absolutePath
+        }.onSuccess { path ->
+            avatarPath = path
+            prefs.edit().putString("profile_photo", path).apply()
+        }
+    }
+
+    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) runCatching {
+            val target = File(context.filesDir, "kaltgram-tabbar-font.ttf")
+            context.contentResolver.openInputStream(uri).use { input ->
+                requireNotNull(input) { "Не удалось открыть файл" }
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+            Typeface.createFromFile(target)
+            target.absolutePath
+        }.onSuccess { path ->
+            fontPath = path
+            fontName = uri.lastPathSegment?.substringAfterLast('/')?.take(48) ?: "Пользовательский TTF"
+            prefs.edit().putString("tab_font_path", path).putString("tab_font_name", fontName).apply()
+            fontError = null
+        }.onFailure { fontError = it.message ?: "Не удалось загрузить шрифт" }
+    }
+
+    LaunchedEffect(tabFontScale) { prefs.edit().putFloat("tab_font_scale", tabFontScale).apply() }
+    SideEffect {
+        prefs.edit().putBoolean("is_dark", isDark).putInt("accent_index", accentIndex).apply()
+        val window = (view.context as? ComponentActivity)?.window
+        window?.let {
+            WindowCompat.getInsetsController(it, view).apply {
+                isAppearanceLightStatusBars = !isDark
+                isAppearanceLightNavigationBars = !isDark
             }
         }
     }
 
-    LaunchedEffect(tabFontScale) {
-        prefs.edit().putFloat("tab_font_scale", tabFontScale).apply()
-    }
-
     val chatsVector = ImageVector.vectorResource(R.drawable.kalt_ic_chats)
     val contactsVector = ImageVector.vectorResource(R.drawable.kalt_ic_contacts)
-    val iconResolver = remember(chatsVector, contactsVector) {
-        KaltSfIconResolver(chatsVector, contactsVector)
-    }
+    val iconResolver = remember(chatsVector, contactsVector) { KaltSfIconResolver(chatsVector, contactsVector) }
 
     GlasmioTheme(
-        isDark = true,
-        colorScheme = glasmioColorScheme(isDark = true, accent = Color.White),
+        isDark = isDark,
+        colorScheme = glasmioColorScheme(isDark = isDark, accent = accent),
         typography = glasmioTypography(fontFamily = fontFamily),
     ) {
         GlasmioBackdropHost(
             modifier = Modifier.fillMaxSize(),
-            sampledContent = {
-                // Keep the sampled plane clean: no duplicated tab glyphs or text behind
-                // the glass lens. This removes the old phantom/reflected icon copies.
-                Box(Modifier.fillMaxSize().background(KaltBlack))
-            },
+            sampledContent = { Box(Modifier.fillMaxSize().background(bg)) },
             overlayContent = {
-                Box(Modifier.fillMaxSize().background(KaltBlack)) {
-                    when (selectedTab) {
-                        KaltTab.Chats -> EmptySection(title = "Чаты", subtitle = "Ваши переписки будут здесь")
-                        KaltTab.Contacts -> EmptySection(title = "Контакты", subtitle = "Ваши контакты будут здесь")
-                        KaltTab.Profile -> ProfileSettings(
-                            fontName = fontName,
-                            fontScale = tabFontScale,
-                            fontError = fontError,
+                Box(Modifier.fillMaxSize().background(bg)) {
+                    when {
+                        settingsOpen -> SettingsScreen(
+                            isDark = isDark, accentIndex = accentIndex, fontName = fontName,
+                            fontScale = tabFontScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
+                            onBack = { settingsOpen = false },
+                            onThemeChange = { isDark = it },
+                            onAccentChange = { accentIndex = it },
                             onChooseFont = { fontPicker.launch(arrayOf("font/ttf", "font/*", "application/octet-stream")) },
                             onResetFont = {
-                                fontPath = null
-                                fontName = "Системный"
-                                fontError = null
+                                fontPath = null; fontName = "Системный"; fontError = null
                                 prefs.edit().remove("tab_font_path").putString("tab_font_name", "Системный").apply()
                             },
                             onFontScaleChange = { tabFontScale = it },
                         )
+                        selectedTab == KaltTab.Profile -> ProfileScreen(
+                            displayName = displayName, avatar = avatarBitmap, fg = fg, muted = muted, panel = panel,
+                            onChoosePhoto = { photoPicker.launch(arrayOf("image/*")) },
+                            onEdit = { nameDraft = displayName; editName = true },
+                            onSettings = { settingsOpen = true },
+                        )
+                        selectedTab == KaltTab.Chats -> EmptySection("Чаты", "Ваши переписки будут здесь", fg, muted)
+                        selectedTab == KaltTab.Contacts -> EmptySection("Контакты", "Ваши контакты будут здесь", fg, muted)
+                        selectedTab == KaltTab.Feed -> EmptySection("Лента", "Публикации будут здесь", fg, muted)
                     }
 
                     Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
                             .padding(start = 26.dp, end = 26.dp, bottom = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        // Font scale is scoped to the bar only; the rest of the interface
-                        // keeps its normal Android accessibility scaling.
                         val density = LocalDensity.current
                         CompositionLocalProvider(
                             LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * tabFontScale),
                         ) {
-                            GlasmioIconProvider(
-                                resolver = iconResolver,
-                                defaultTint = { Color.White },
-                            ) {
+                            GlasmioIconProvider(resolver = iconResolver, defaultTint = { fg }) {
                                 GlasmioNavigationBar(
                                     items = remember {
                                         listOf(
-                                            GlasmioTabItem(KaltTab.Chats, KaltTab.Chats.label, KaltTab.Chats.symbol),
-                                            GlasmioTabItem(KaltTab.Contacts, KaltTab.Contacts.label, KaltTab.Contacts.symbol),
-                                            GlasmioTabItem(KaltTab.Profile, KaltTab.Profile.label, KaltTab.Profile.symbol),
+                                            GlasmioTabItem(KaltTab.Chats, "Чаты", KaltTab.Chats.symbol),
+                                            GlasmioTabItem(KaltTab.Contacts, "Контакты", KaltTab.Contacts.symbol),
+                                            GlasmioTabItem(KaltTab.Feed, "Лента", KaltTab.Feed.symbol),
+                                            GlasmioTabItem(KaltTab.Profile, "Профиль", KaltTab.Profile.symbol),
                                         )
                                     },
                                     selectedKey = selectedTab,
-                                    onSelected = { selectedTab = it },
+                                    onSelected = { selectedTab = it; settingsOpen = false },
                                     onExpand = {},
                                     compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
                                     compactSize = 44.dp,
@@ -267,98 +301,207 @@ private fun KaltGramRoot() {
             },
         )
     }
-}
 
-@Composable
-private fun EmptySection(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(start = 26.dp, end = 26.dp, top = 36.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.Top,
-    ) {
-        Text(title, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        Text(subtitle, color = Muted, fontSize = 15.sp)
+    if (editName) {
+        AlertDialog(
+            onDismissRequest = { editName = false },
+            title = { Text("Изменить имя") },
+            text = {
+                OutlinedTextField(value = nameDraft, onValueChange = { nameDraft = it.take(32) }, singleLine = true, label = { Text("Имя профиля") })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val clean = nameDraft.trim()
+                    if (clean.isNotEmpty()) {
+                        displayName = clean
+                        prefs.edit().putString("profile_name", clean).apply()
+                    }
+                    editName = false
+                }) { Text("Сохранить") }
+            },
+            dismissButton = { TextButton(onClick = { editName = false }) { Text("Отмена") } },
+        )
     }
 }
 
 @Composable
-private fun ProfileSettings(
-    fontName: String,
-    fontScale: Float,
-    fontError: String?,
-    onChooseFont: () -> Unit,
-    onResetFont: () -> Unit,
+private fun ProfileScreen(
+    displayName: String,
+    avatar: androidx.compose.ui.graphics.ImageBitmap?,
+    fg: Color,
+    muted: Color,
+    panel: Color,
+    onChoosePhoto: () -> Unit,
+    onEdit: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 14.dp).padding(top = 24.dp, bottom = 112.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(96.dp).clip(CircleShape).background(Color(0xFFE95F86)).clickable(onClick = onChoosePhoto),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (avatar != null) Image(avatar, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else Text(
+                displayName.trim().split(Regex("\\s+")).mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString("").uppercase().ifBlank { "ME" },
+                color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Spacer(Modifier.height(46.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            ProfileAction("Выбрать фото", CameraPlusIcon(), panel, fg, Modifier.weight(1f), onChoosePhoto)
+            ProfileAction("Изменить", PencilIcon(), panel, fg, Modifier.weight(1f), onEdit)
+            ProfileAction("Настройки", GearIcon(), panel, fg, Modifier.weight(1f), onSettings)
+        }
+    }
+}
+
+@Composable
+private fun ProfileAction(
+    label: String, icon: ImageVector, panel: Color, fg: Color, modifier: Modifier, onClick: () -> Unit,
+) {
+    Column(
+        modifier.height(76.dp).clip(RoundedCornerShape(22.dp)).background(panel).clickable(onClick = onClick)
+            .padding(horizontal = 3.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    isDark: Boolean, accentIndex: Int, fontName: String, fontScale: Float, fontError: String?,
+    fg: Color, muted: Color, panel: Color, onBack: () -> Unit, onThemeChange: (Boolean) -> Unit,
+    onAccentChange: (Int) -> Unit, onChooseFont: () -> Unit, onResetFont: () -> Unit,
     onFontScaleChange: (Float) -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 30.dp, bottom = 124.dp),
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp).padding(top = 18.dp, bottom = 120.dp),
     ) {
-        Text("Профиль", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text("Настройки интерфейса", color = Muted, fontSize = 15.sp)
-        Spacer(Modifier.height(28.dp))
-
-        Text("ТАБ-БАР", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
-        Spacer(Modifier.height(10.dp))
-        Surface(
-            color = Panel,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Шрифт", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(5.dp))
-                Text(fontName, color = Muted, fontSize = 13.sp, maxLines = 1)
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(
-                        onClick = onChooseFont,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                    ) {
-                        Text("Выбрать TTF", fontWeight = FontWeight.SemiBold)
-                    }
-                    TextButton(onClick = onResetFont) {
-                        Text("Сбросить", color = Color.White)
-                    }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = fg, fontSize = 34.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 14.dp))
+            Text("Настройки", color = fg, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(24.dp))
+        SettingsCard(panel) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Светлая тема", color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (isDark) "Сейчас включена тёмная" else "Сейчас включена светлая", color = muted, fontSize = 13.sp)
                 }
-                if (fontError != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(fontError, color = Color(0xFFFF7777), fontSize = 12.sp)
+                Switch(checked = !isDark, onCheckedChange = { onThemeChange(!it) })
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        SettingsCard(panel) {
+            Text("Акцент таб-бара", color = fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text("Цвет выделения и активных элементов", color = muted, fontSize = 13.sp)
+            Spacer(Modifier.height(14.dp))
+            AccentOptions.forEachIndexed { index, item ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onAccentChange(index) }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(25.dp).clip(CircleShape).background(item.second))
+                    Text(item.first, color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    if (accentIndex == index) Text("✓", color = item.second, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-        Surface(
-            color = Panel,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Размер шрифта", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text("${(fontScale * 100).roundToInt()}%", color = Muted, fontSize = 14.sp)
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Меняется только текст подписей таб-бара.", color = Muted, fontSize = 13.sp)
-                Slider(
-                    value = fontScale,
-                    onValueChange = onFontScaleChange,
-                    valueRange = 0.8f..1.4f,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Меньше", color = Muted, fontSize = 11.sp)
-                    Text("Больше", color = Muted, fontSize = 11.sp)
-                }
+        Spacer(Modifier.height(14.dp))
+        SettingsCard(panel) {
+            Text("Шрифт", color = fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(fontName, color = muted, fontSize = 13.sp, maxLines = 1)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onChooseFont) { Text("Выбрать TTF") }
+                TextButton(onClick = onResetFont) { Text("Сбросить", color = fg) }
             }
+            if (fontError != null) Text(fontError, color = Color(0xFFFF453A), fontSize = 12.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Размер подписей", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text("${(fontScale * 100).roundToInt()}%", color = muted)
+            }
+            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f)
         }
     }
 }
+
+@Composable
+private fun SettingsCard(panel: Color, content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(17.dp), content = content)
+    }
+}
+
+@Composable
+private fun EmptySection(title: String, subtitle: String, fg: Color, muted: Color) {
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().padding(start = 26.dp, end = 26.dp, top = 36.dp, bottom = 110.dp),
+    ) {
+        Text(title, color = fg, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text(subtitle, color = muted, fontSize = 15.sp)
+    }
+}
+
+private fun CameraPlusIcon() = ImageVector.Builder("CameraPlus", 28.dp, 28.dp, 28f, 28f).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(9f, 5f); lineTo(11f, 2.8f); lineTo(17f, 2.8f); lineTo(19f, 5f)
+        lineTo(23f, 5f); curveTo(24.7f, 5f, 26f, 6.3f, 26f, 8f)
+        lineTo(26f, 19f); curveTo(26f, 20.7f, 24.7f, 22f, 23f, 22f)
+        lineTo(5f, 22f); curveTo(3.3f, 22f, 2f, 20.7f, 2f, 19f)
+        lineTo(2f, 8f); curveTo(2f, 6.3f, 3.3f, 5f, 5f, 5f); close()
+    }
+    path(fill = SolidColor(Color.White)) {
+        moveTo(14f, 7f); curveTo(10.7f, 7f, 8f, 9.7f, 8f, 13f)
+        curveTo(8f, 16.3f, 10.7f, 19f, 14f, 19f)
+        curveTo(17.3f, 19f, 20f, 16.3f, 20f, 13f)
+        curveTo(20f, 9.7f, 17.3f, 7f, 14f, 7f); close()
+    }
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(23f, 17f); lineTo(25f, 17f); lineTo(25f, 20f); lineTo(28f, 20f)
+        lineTo(28f, 22f); lineTo(25f, 22f); lineTo(25f, 25f); lineTo(23f, 25f)
+        lineTo(23f, 22f); lineTo(20f, 22f); lineTo(20f, 20f); lineTo(23f, 20f); close()
+    }
+}.build()
+
+private fun PencilIcon() = ImageVector.Builder("Pencil", 28.dp, 28.dp, 28f, 28f).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(3f, 19.5f); lineTo(18.8f, 3.7f); curveTo(19.7f, 2.8f, 21.1f, 2.8f, 22f, 3.7f)
+        lineTo(24.3f, 6f); curveTo(25.2f, 6.9f, 25.2f, 8.3f, 24.3f, 9.2f)
+        lineTo(8.5f, 25f); lineTo(2f, 26f); close()
+    }
+    path(fill = SolidColor(Color.White)) {
+        moveTo(17.5f, 5f); lineTo(23f, 10.5f); lineTo(20.8f, 12.7f); lineTo(15.3f, 7.2f); close()
+    }
+}.build()
+
+private fun GearIcon() = ImageVector.Builder("Gear", 28.dp, 28.dp, 28f, 28f).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(11f, 2f); lineTo(17f, 2f); lineTo(18f, 5f); lineTo(20f, 6f)
+        lineTo(23f, 5f); lineTo(26f, 10f); lineTo(24f, 12f); lineTo(24f, 16f)
+        lineTo(26f, 18f); lineTo(23f, 23f); lineTo(20f, 22f); lineTo(18f, 23f)
+        lineTo(17f, 26f); lineTo(11f, 26f); lineTo(10f, 23f); lineTo(8f, 22f)
+        lineTo(5f, 23f); lineTo(2f, 18f); lineTo(4f, 16f); lineTo(4f, 12f)
+        lineTo(2f, 10f); lineTo(5f, 5f); lineTo(8f, 6f); lineTo(10f, 5f); close()
+    }
+    path(fill = SolidColor(Color.White)) {
+        moveTo(14f, 9f); curveTo(11.2f, 9f, 9f, 11.2f, 9f, 14f)
+        curveTo(9f, 16.8f, 11.2f, 19f, 14f, 19f)
+        curveTo(16.8f, 19f, 19f, 16.8f, 19f, 14f)
+        curveTo(19f, 11.2f, 16.8f, 9f, 14f, 9f); close()
+    }
+}.build()
