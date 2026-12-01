@@ -25,6 +25,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioSwitch
+import io.github.neoruaa.glasmio.ui.GlasmioSlider
 import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 import io.github.neoruaa.glasmio.ui.GlasmioMenu
 import io.github.neoruaa.glasmio.ui.GlasmioMenuItem
@@ -58,6 +60,8 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.core.glasmioTypography
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
+import io.github.neoruaa.glasmio.glass.GlassSurface
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import io.github.neoruaa.glasmio.icons.SfSymbol
@@ -518,7 +522,7 @@ private fun SettingsScreen(
                     Text("Светлая тема", color = fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(if (isDark) "Сейчас включена тёмная" else "Сейчас включена светлая", color = muted, fontSize = 13.sp)
                 }
-                Switch(checked = !isDark, onCheckedChange = { onThemeChange(!it) })
+                GlasmioSwitch(checked = !isDark, onCheckedChange = { onThemeChange(!it) })
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -545,8 +549,8 @@ private fun SettingsScreen(
             Text(fontName, color = muted, fontSize = 13.sp, maxLines = 1)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onChooseFont) { Text("Выбрать TTF") }
-                TextButton(onClick = onResetFont) { Text("Сбросить", color = fg) }
+                GlasmioButton(onClick = onChooseFont) { Text("Выбрать TTF", color = fg) }
+                GlasmioButton(onClick = onResetFont) { Text("Сбросить", color = fg) }
             }
             if (fontError != null) Text(fontError, color = Color(0xFFFF453A), fontSize = 12.sp)
             Spacer(Modifier.height(14.dp))
@@ -554,15 +558,20 @@ private fun SettingsScreen(
                 Text("Размер подписей", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Text("${(fontScale * 100).roundToInt()}%", color = muted)
             }
-            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f)
+            GlasmioSlider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f)
         }
     }
 }
 
 @Composable
 private fun SettingsCard(panel: Color, content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(17.dp), content = content)
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        emphasis = GlassEmphasis.Regular,
+        sampleBackdrop = true,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), content = content)
     }
 }
 
