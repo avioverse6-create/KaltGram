@@ -519,8 +519,8 @@ private fun ProfileScreen(
                         detectVerticalDragGestures(
                             onVerticalDrag = { change, dragAmount ->
                                 verticalDrag += dragAmount
-                                if (verticalDrag < -36f && avatar != null) avatarExpanded = true
-                                if (verticalDrag > 36f) avatarExpanded = false
+                                if (verticalDrag > 36f && avatar != null && !avatarExpanded) avatarExpanded = true
+                                if (verticalDrag < -36f && avatarExpanded) avatarExpanded = false
                                 change.consume()
                             },
                             onDragEnd = { verticalDrag = 0f },
@@ -557,9 +557,9 @@ private fun ProfileScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.Top,
             ) {
-                ProfileAction("Фото", fg, onChoosePhoto, CameraSvgPaths)
-                ProfileAction("Поделиться", fg, onShare, ShareSvgPaths)
-                ProfileAction("Настройки", fg, onSettings, SettingsSvgPaths)
+                ProfileAction("Фото", panel, fg, muted, onChoosePhoto, CameraSvgPaths)
+                ProfileAction("Поделиться", panel, fg, muted, onShare, ShareSvgPaths, filledPathIndices = setOf(1))
+                ProfileAction("Настройки", panel, fg, muted, onSettings, SettingsSvgPaths)
             }
 
             Spacer(Modifier.height(26.dp))
@@ -580,23 +580,22 @@ private fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileAction(label: String, fg: Color, onClick: () -> Unit, paths: List<String>) {
+private fun ProfileAction(label: String, panel: Color, fg: Color, muted: Color, onClick: () -> Unit, paths: List<String>, filledPathIndices: Set<Int> = emptySet()) {
     Column(
         modifier = Modifier.widthIn(min = 76.dp, max = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF25252B)).clickable(onClick = onClick),
+            Modifier.size(58.dp).clip(CircleShape).background(panel).clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            SvgOutlineIcon(paths, Modifier.size(24.dp), fg, filledPathIndices = if (paths === ShareSvgPaths) setOf(1) else emptySet())
+            SvgOutlineIcon(paths, Modifier.size(24.dp), fg, filledPathIndices = filledPathIndices)
         }
         Spacer(Modifier.height(7.dp))
-        Text(label, color = mutedProfileLabel(fg), fontSize = 11.sp, fontWeight = FontWeight.Normal, maxLines = 1, softWrap = false)
+        Text(label, color = muted, fontSize = 11.sp, fontWeight = FontWeight.Normal, maxLines = 1, softWrap = false)
     }
 }
 
-private fun mutedProfileLabel(fg: Color): Color = fg.copy(alpha = 0.68f)
 
 @Composable
 private fun ProfileDataRow(label: String, value: String, fg: Color, muted: Color) {
@@ -703,8 +702,8 @@ private val SettingsSvgPaths = listOf(
     """M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"""
 )
 private val ShareSvgPaths = listOf(
-    """M18 8a3 3 0 1 0-2.83-4""",
-    """M6 13l9-5M6 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm12 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"""
+    """M7 12 17 7M7 12 17 17""",
+    """M7 9.5c1.38 0 2.5 1.12 2.5 2.5S8.38 14.5 7 14.5 4.5 13.38 4.5 12 5.62 9.5 7 9.5ZM18 4.5c1.38 0 2.5 1.12 2.5 2.5S19.38 9.5 18 9.5 15.5 8.38 15.5 7 16.62 4.5 18 4.5ZM18 14.5c1.38 0 2.5 1.12 2.5 2.5S19.38 19.5 18 19.5 15.5 18.38 15.5 17 16.62 14.5 18 14.5Z"""
 )
 
 private val QrSvgPaths = listOf(
