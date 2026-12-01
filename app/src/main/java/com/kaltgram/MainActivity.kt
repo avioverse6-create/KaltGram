@@ -39,7 +39,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -59,7 +58,6 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.core.glasmioTypography
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
-import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import io.github.neoruaa.glasmio.icons.SfSymbol
@@ -93,8 +91,6 @@ private enum class KaltTab(val label: String, val symbol: SfSymbol) {
     Chats("Чаты", SfSymbol.Layers),
     Contacts("Контакты", SfSymbol.PersonFilled),
     Feed("Лента", SfSymbol.InfoCircle),
-    Favorites("Избранное", SfSymbol.Heart),
-    Music("Музыка", SfSymbol.MusicNote),
     Profile("Профиль", SfSymbol.House),
 }
 
@@ -188,13 +184,7 @@ private fun KaltGramRoot() {
         context.getSharedPreferences("kaltgram_interface", android.content.Context.MODE_PRIVATE)
     }
     var selectedTab by rememberSaveable { mutableStateOf(KaltTab.Chats) }
-    var tabOrder by remember {
-        mutableStateOf(
-            (prefs.getString("tab_order", "Chats,Contacts,Feed,Profile") ?: "Chats,Contacts,Feed,Profile")
-                .split(",").mapNotNull { name -> KaltTab.values().firstOrNull { it.name == name } }
-                .ifEmpty { listOf(KaltTab.Chats, KaltTab.Profile) }
-        )
-    }
+    val tabOrder = listOf(KaltTab.Chats, KaltTab.Contacts, KaltTab.Feed, KaltTab.Profile)
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var isDark by remember { mutableStateOf(prefs.getBoolean("is_dark", true)) }
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_index", 0).coerceIn(0, AccentOptions.lastIndex)) }
@@ -207,7 +197,6 @@ private fun KaltGramRoot() {
     var displayName by remember { mutableStateOf(prefs.getString("profile_name", "METADON") ?: "METADON") }
     var avatarPath by remember { mutableStateOf(prefs.getString("profile_photo", null)) }
     var tabFontScale by remember { mutableFloatStateOf(prefs.getFloat("tab_font_scale", 1f).coerceIn(0.8f, 1.25f)) }
-    var symbolScale by remember { mutableFloatStateOf(prefs.getFloat("symbol_scale", 1f).coerceIn(0.75f, 1.35f)) }
     var profileMenuOpen by remember { mutableStateOf(false) }
     var secretTapCount by remember { mutableIntStateOf(0) }
     var secretSettingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -260,7 +249,7 @@ private fun KaltGramRoot() {
         }.onFailure { fontError = it.message ?: "Не удалось загрузить шрифт" }
     }
 
-    LaunchedEffect(tabFontScale, symbolScale) { prefs.edit().putFloat("tab_font_scale", tabFontScale).putFloat("symbol_scale", symbolScale).apply() }
+    LaunchedEffect(tabFontScale) { prefs.edit().putFloat("tab_font_scale", tabFontScale).apply() }
     SideEffect {
         prefs.edit().putBoolean("is_dark", isDark).putInt("accent_index", accentIndex).apply()
         val window = (view.context as? ComponentActivity)?.window
@@ -293,21 +282,33 @@ private fun KaltGramRoot() {
                     when {
                         secretSettingsOpen -> SettingsScreen(
                             isDark = isDark, accentIndex = accentIndex, fontName = fontName,
-                            fontScale = tabFontScale, symbolScale = symbolScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
+                            fontScale = tabFontScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
                             onBack = { secretSettingsOpen = false },
-                            onThemeChange = { isDark = it }, onAccentChange = { accentIndex = it },
+                            onThemeChange = { isDark = it },
+                            onAccentChange = { accentIndex = it },
                             onChooseFont = { fontPicker.launch(arrayOf("font/ttf", "font/*", "application/octet-stream")) },
-                            onResetFont = { fontPath = null; fontName = "Системный"; prefs.edit().remove("tab_font_path").apply() },
-                            onFontScaleChange = { tabFontScale = it }, onSymbolScaleChange = { symbolScale = it },
-                        )
-                        settingsOpen -> TabLayoutSettingsScreen(
-                            tabs = tabOrder,
-                            onBack = { settingsOpen = false },
-                            onTabsChange = { next ->
-                                tabOrder = next
-                                prefs.edit().putString("tab_order", next.joinToString(",") { it.name }).apply()
-                                if (selectedTab !in next) selectedTab = next.firstOrNull() ?: KaltTab.Profile
+                            onResetFont = {
+                                fontPath = null
+                                fontName = "Системный"
+                                fontError = null
+                                prefs.edit().remove("tab_font_path").putString("tab_font_name", "Системный").apply()
                             },
+                            onFontScaleChange = { tabFontScale = it },
+                        )
+                        settingsOpen -> SettingsScreen(
+                            isDark = isDark, accentIndex = accentIndex, fontName = fontName,
+                            fontScale = tabFontScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
+                            onBack = { settingsOpen = false },
+                            onThemeChange = { isDark = it },
+                            onAccentChange = { accentIndex = it },
+                            onChooseFont = { fontPicker.launch(arrayOf("font/ttf", "font/*", "application/octet-stream")) },
+                            onResetFont = {
+                                fontPath = null
+                                fontName = "Системный"
+                                fontError = null
+                                prefs.edit().remove("tab_font_path").putString("tab_font_name", "Системный").apply()
+                            },
+                            onFontScaleChange = { tabFontScale = it },
                         )
                         selectedTab == KaltTab.Profile -> ProfileScreen(
                             displayName = displayName, avatar = avatarBitmap, fg = fg, muted = muted, panel = panel,
@@ -331,12 +332,6 @@ private fun KaltGramRoot() {
                             LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * tabFontScale),
                         ) {
                             GlasmioIconProvider(resolver = iconResolver, defaultTint = { fg }) {
-                                GlassSurface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(50.dp),
-                                    emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Regular,
-                                ) {
-                                    Box(Modifier.padding(3.dp), contentAlignment = Alignment.Center) {
                                         GlasmioNavigationBar(
                                             items = remember(tabOrder) {
                                                 tabOrder.map { GlasmioTabItem(it, it.label, it.symbol) }
@@ -362,7 +357,6 @@ private fun KaltGramRoot() {
                                             },
                                         )
                                     }
-                                }
                             }
                         }
                         val bounds = profileIconBounds
@@ -503,78 +497,11 @@ private fun ProfileAction(
 }
 
 @Composable
-private fun TabLayoutSettingsScreen(
-    tabs: List<KaltTab>,
-    onBack: () -> Unit,
-    onTabsChange: (List<KaltTab>) -> Unit,
-) {
-    var previewSelected by remember(tabs) { mutableStateOf(tabs.firstOrNull() ?: KaltTab.Profile) }
-    val available = KaltTab.values().filterNot { it in tabs }
-    Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 120.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", fontSize = 34.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 14.dp))
-            Text("Разделы таб-бара", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(18.dp))
-        Text("ПРЕДПРОСМОТР", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(10.dp))
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), modifier = Modifier.fillMaxWidth()) {
-            Box(Modifier.padding(vertical = 12.dp, horizontal = 4.dp)) {
-                GlasmioNavigationBar(
-                    items = tabs.map { GlasmioTabItem(it, it.label, it.symbol) },
-                    selectedKey = if (previewSelected in tabs) previewSelected else tabs.first(),
-                    onSelected = { previewSelected = it },
-                    onExpand = {},
-                    compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
-                    compactSize = 44.dp,
-                )
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Text("ТЕКУЩИЕ РАЗДЕЛЫ", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp)) {
-                tabs.forEachIndexed { index, tab ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text(tab.label, modifier = Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        TextButton(onClick = {
-                            if (index > 0) onTabsChange(tabs.toMutableList().apply { add(index - 1, removeAt(index)) })
-                        }, enabled = index > 0) { Text("↑") }
-                        TextButton(onClick = {
-                            if (index < tabs.lastIndex) onTabsChange(tabs.toMutableList().apply { add(index + 1, removeAt(index)) })
-                        }, enabled = index < tabs.lastIndex) { Text("↓") }
-                        TextButton(onClick = {
-                            if (tab != KaltTab.Profile && tabs.size > 1) onTabsChange(tabs.filterNot { it == tab })
-                        }, enabled = tab != KaltTab.Profile && tabs.size > 1) { Text("Убрать") }
-                    }
-                    if (index != tabs.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                }
-            }
-        }
-        if (available.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            Text("ДОБАВИТЬ РАЗДЕЛ", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            available.forEach { tab ->
-                TextButton(onClick = { onTabsChange(tabs.toMutableList().apply { add(size - 1, tab) }) }) {
-                    Text("+  ${tab.label}")
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun SettingsScreen(
-    isDark: Boolean, accentIndex: Int, fontName: String, fontScale: Float, symbolScale: Float, fontError: String?,
+    isDark: Boolean, accentIndex: Int, fontName: String, fontScale: Float, fontError: String?,
     fg: Color, muted: Color, panel: Color, onBack: () -> Unit, onThemeChange: (Boolean) -> Unit,
     onAccentChange: (Int) -> Unit, onChooseFont: () -> Unit, onResetFont: () -> Unit,
     onFontScaleChange: (Float) -> Unit,
-    onSymbolScaleChange: (Float) -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -627,11 +554,7 @@ private fun SettingsScreen(
                 Text("Размер подписей", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Text("${(fontScale * 100).roundToInt()}%", color = muted)
             }
-            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.25f)
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Размер символов", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text("${(symbolScale * 100).roundToInt()}%", color = muted) }
-            Slider(value = symbolScale, onValueChange = onSymbolScaleChange, valueRange = 0.75f..1.35f)
-            Spacer(Modifier.height(12.dp))
+            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.4f)
         }
     }
 }
