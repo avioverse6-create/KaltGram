@@ -336,8 +336,9 @@ private fun KaltGramRoot() {
                     }
 
                     Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().onGloballyPositioned { barOrigin = it.positionInWindow() }
-                            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                            .onGloballyPositioned { barOrigin = it.positionInWindow() },
                         contentAlignment = Alignment.Center,
                     ) {
                         val density = LocalDensity.current
