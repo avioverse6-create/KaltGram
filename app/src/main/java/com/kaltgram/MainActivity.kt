@@ -533,7 +533,18 @@ private fun ProfileScreen(
                 // The enlarged profile hero owns its own mirrored photo backdrop.
                 // It ends at the data card and cannot leak into Settings or other screens.
                 Box(
-                    Modifier.fillMaxWidth().height(avatarSize + 226.dp),
+                    Modifier.fillMaxWidth().height(avatarSize + 150.dp)
+                        .pointerInput(avatarExpanded) {
+                            detectVerticalDragGestures(
+                                onVerticalDrag = { change, dragAmount ->
+                                    verticalDrag += dragAmount
+                                    if (verticalDrag < -36f) avatarExpanded = false
+                                    change.consume()
+                                },
+                                onDragEnd = { verticalDrag = 0f },
+                                onDragCancel = { verticalDrag = 0f },
+                            )
+                        },
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     Image(
