@@ -1,6 +1,5 @@
 package com.kaltgram
 
-import android.graphics.Typeface
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -107,20 +106,39 @@ class MainActivity : ComponentActivity() {
 private fun rememberSfProFamily(): FontFamily {
     val context = LocalContext.current
     return remember(context) {
-        val regular = runCatching {
-            Typeface.createFromAsset(context.assets, "fonts/SF-Pro.ttf")
-        }.getOrNull()
-        val bold = runCatching {
-            Typeface.createFromAsset(context.assets, "fonts/SF-Pro-Bold.ttf")
-        }.getOrNull()
+        // SF Pro is an optional, host-supplied font. Glasmio itself does not bundle it.
+        // Check the asset directory first so a missing font never breaks startup.
+        val fontFiles = context.assets.list("fonts")?.toSet().orEmpty()
+        val regular = "SF-Pro.ttf" in fontFiles
+        val bold = "SF-Pro-Bold.ttf" in fontFiles
 
         when {
-            regular != null && bold != null -> FontFamily(
-                Font(typeface = regular, weight = FontWeight.Normal),
-                Font(typeface = bold, weight = FontWeight.Bold),
+            regular && bold -> FontFamily(
+                Font(
+                    path = "fonts/SF-Pro.ttf",
+                    assetManager = context.assets,
+                    weight = FontWeight.Normal,
+                ),
+                Font(
+                    path = "fonts/SF-Pro-Bold.ttf",
+                    assetManager = context.assets,
+                    weight = FontWeight.Bold,
+                ),
             )
-            regular != null -> FontFamily(Font(typeface = regular))
-            bold != null -> FontFamily(Font(typeface = bold, weight = FontWeight.Bold))
+            regular -> FontFamily(
+                Font(
+                    path = "fonts/SF-Pro.ttf",
+                    assetManager = context.assets,
+                    weight = FontWeight.Normal,
+                ),
+            )
+            bold -> FontFamily(
+                Font(
+                    path = "fonts/SF-Pro-Bold.ttf",
+                    assetManager = context.assets,
+                    weight = FontWeight.Bold,
+                ),
+            )
             else -> FontFamily.Default
         }
     }
