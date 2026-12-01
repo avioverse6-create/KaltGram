@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -82,67 +83,10 @@ private enum class KaltTab(val label: String, val symbol: SfSymbol) {
  * The vectors are monochrome SF-style outlines, so the glass renderer tints them
  * normally instead of layering a second set of glyphs into its sampled backdrop.
  */
-private object KaltSfIconResolver : GlasmioIconResolver {
-    private val chats = ImageVector.Builder("KaltChats", 24.dp, 24.dp, 24f, 24f).apply {
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            moveTo(5.1f, 5.2f)
-            curveTo(3.9f, 5.2f, 3f, 6.1f, 3f, 7.3f)
-            verticalLineTo(14f)
-            curveTo(3f, 15.2f, 3.9f, 16.1f, 5.1f, 16.1f)
-            horizontalLineTo(7f)
-            verticalLineTo(19.2f)
-            lineTo(10.2f, 16.1f)
-            horizontalLineTo(13.9f)
-            curveTo(15.1f, 16.1f, 16f, 15.2f, 16f, 14f)
-            verticalLineTo(7.3f)
-            curveTo(16f, 6.1f, 15.1f, 5.2f, 13.9f, 5.2f)
-            close()
-            moveTo(10.1f, 8.3f)
-            horizontalLineTo(12.8f)
-            moveTo(6.2f, 9.2f)
-            horizontalLineTo(12.8f)
-            moveTo(6.2f, 12.1f)
-            horizontalLineTo(11.1f)
-            moveTo(10.1f, 8.3f)
-            curveTo(10.1f, 7.1f, 11f, 6.2f, 12.2f, 6.2f)
-            horizontalLineTo(18.9f)
-            curveTo(20.1f, 6.2f, 21f, 7.1f, 21f, 8.3f)
-            verticalLineTo(14.8f)
-            curveTo(21f, 16f, 20.1f, 16.9f, 18.9f, 16.9f)
-            horizontalLineTo(17f)
-            verticalLineTo(19.8f)
-            lineTo(13.8f, 16.9f)
-        }
-    }.build()
-
-    private val contacts = ImageVector.Builder("KaltContacts", 24.dp, 24.dp, 24f, 24f).apply {
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            moveTo(9f, 11.2f)
-            curveTo(10.9f, 11.2f, 12.4f, 9.7f, 12.4f, 7.8f)
-            curveTo(12.4f, 5.9f, 10.9f, 4.4f, 9f, 4.4f)
-            curveTo(7.1f, 4.4f, 5.6f, 5.9f, 5.6f, 7.8f)
-            curveTo(5.6f, 9.7f, 7.1f, 11.2f, 9f, 11.2f)
-            moveTo(2.8f, 19.5f)
-            curveTo(3.2f, 15.9f, 5.5f, 13.7f, 9f, 13.7f)
-            curveTo(12.5f, 13.7f, 14.8f, 15.9f, 15.2f, 19.5f)
-            moveTo(15.1f, 5.1f)
-            curveTo(17.2f, 5.5f, 18.4f, 7.1f, 18.4f, 8.9f)
-            curveTo(18.4f, 10.4f, 17.5f, 11.5f, 16.1f, 12f)
-            moveTo(17f, 14.1f)
-            curveTo(19.3f, 14.7f, 20.7f, 16.4f, 21.1f, 19.5f)
-        }
-    }.build()
-
+private class KaltSfIconResolver(
+    private val chats: ImageVector,
+    private val contacts: ImageVector,
+) : GlasmioIconResolver {
     private val profile = ImageVector.Builder("KaltProfile", 24.dp, 24.dp, 24f, 24f).apply {
         path(
             stroke = SolidColor(Color.Black),
@@ -161,6 +105,12 @@ private object KaltSfIconResolver : GlasmioIconResolver {
         }
     }.build()
 
+    override fun resolve(systemName: String): ImageVector? = when (systemName) {
+        "square.3.layers.3d" -> chats
+        "person.fill" -> contacts
+        "house" -> profile
+        else -> null
+    }
     override fun resolve(systemName: String): ImageVector? = when (systemName) {
         "square.3.layers.3d" -> chats
         "person.fill" -> contacts
@@ -246,6 +196,12 @@ private fun KaltGramRoot() {
         prefs.edit().putFloat("tab_font_scale", tabFontScale).apply()
     }
 
+    val chatsVector = ImageVector.vectorResource(R.drawable.kalt_ic_chats)
+    val contactsVector = ImageVector.vectorResource(R.drawable.kalt_ic_contacts)
+    val iconResolver = remember(chatsVector, contactsVector) {
+        KaltSfIconResolver(chatsVector, contactsVector)
+    }
+
     GlasmioTheme(
         isDark = true,
         colorScheme = glasmioColorScheme(isDark = true, accent = Color.White),
@@ -293,7 +249,7 @@ private fun KaltGramRoot() {
                             LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * tabFontScale),
                         ) {
                             GlasmioIconProvider(
-                                resolver = KaltSfIconResolver,
+                                resolver = iconResolver,
                                 defaultTint = { Color.White },
                             ) {
                                 GlasmioNavigationBar(
