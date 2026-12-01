@@ -189,7 +189,10 @@ private fun KaltGramRoot() {
     var symbolScale by remember { mutableFloatStateOf(prefs.getFloat("symbol_scale", 1f).coerceIn(0.75f, 1.35f)) }
     var profileMenuOpen by remember { mutableStateOf(false) }
     var secretTapCount by remember { mutableIntStateOf(0) }
-    var secretSettingsOpen by rememberSaveable { mutableStateOf(false) }\n    var qrOpen by remember { mutableStateOf(false) }\n    var barOrigin by remember { mutableStateOf(Offset.Zero) }\n    var profileIconBounds by remember { mutableStateOf<Rect?>(null) }
+    var secretSettingsOpen by rememberSaveable { mutableStateOf(false) }
+    var qrOpen by remember { mutableStateOf(false) }
+    var barOrigin by remember { mutableStateOf(Offset.Zero) }
+    var profileIconBounds by remember { mutableStateOf<Rect?>(null) }
     var fontPath by remember { mutableStateOf(prefs.getString("tab_font_path", null)) }
     var fontName by remember { mutableStateOf(prefs.getString("tab_font_name", null) ?: "Системный") }
     var fontError by remember { mutableStateOf<String?>(null) }
@@ -255,7 +258,11 @@ private fun KaltGramRoot() {
     GlasmioTheme(
         isDark = isDark,
         colorScheme = glasmioColorScheme(isDark = isDark, accent = accent),
-        typography = glasmioTypography(fontFamily = fontFamily),\n        colors = io.github.neoruaa.glasmio.core.defaultGlassColors(isDark, accent).copy(\n            container = if (isDark) Color(0xFF55555D).copy(alpha = 0.34f) else Color(0xFFFFFFFF).copy(alpha = 0.48f),\n        ),\n        appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false, glassDiffusion = 0.72f),
+        typography = glasmioTypography(fontFamily = fontFamily),
+        colors = io.github.neoruaa.glasmio.core.defaultGlassColors(isDark, accent).copy(
+            container = if (isDark) Color(0xFF55555D).copy(alpha = 0.34f) else Color(0xFFFFFFFF).copy(alpha = 0.48f),
+        ),
+        appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false, glassDiffusion = 0.72f),
     ) {
         GlasmioBackdropHost(
             modifier = Modifier.fillMaxSize(),
@@ -509,7 +516,11 @@ private fun SettingsScreen(
                 Text("Размер подписей", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Text("${(fontScale * 100).roundToInt()}%", color = muted)
             }
-            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.25f)\n            Spacer(Modifier.height(12.dp))\n            Row(verticalAlignment = Alignment.CenterVertically) { Text("Размер символов", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text("${(symbolScale * 100).roundToInt()}%", color = muted) }\n            Slider(value = symbolScale, onValueChange = onSymbolScaleChange, valueRange = 0.75f..1.35f)\n            Spacer(Modifier.height(12.dp))\n            Row(verticalAlignment = Alignment.CenterVertically) { Text("Размер символов", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text("${(symbolScale * 100).roundToInt()}%", color = muted) }\n            Slider(value = symbolScale, onValueChange = onSymbolScaleChange, valueRange = 0.75f..1.35f)
+            Slider(value = fontScale, onValueChange = onFontScaleChange, valueRange = 0.8f..1.25f)
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Размер символов", color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text("${(symbolScale * 100).roundToInt()}%", color = muted) }
+            Slider(value = symbolScale, onValueChange = onSymbolScaleChange, valueRange = 0.75f..1.35f)
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
