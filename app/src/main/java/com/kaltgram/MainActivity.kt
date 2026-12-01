@@ -129,18 +129,27 @@ private class KaltSfIconResolver(
     }.build()
 
     private val newspaper = ImageVector.Builder("KaltNewspaper", 24.dp, 24.dp, 24f, 24f).apply {
-        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.5f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
             moveTo(12f, 7.5f); lineTo(13.5f, 7.5f)
             moveTo(12f, 10.5f); lineTo(13.5f, 10.5f)
             moveTo(4.5f, 13.5f); lineTo(12f, 13.5f)
             moveTo(4.5f, 16.5f); lineTo(12f, 16.5f)
             moveTo(15f, 7.5f); lineTo(18.375f, 7.5f)
             curveTo(18.996f, 7.5f, 19.5f, 8.004f, 19.5f, 8.625f)
-            lineTo(19.5f, 18f); curveTo(19.5f, 19.243f, 18.493f, 20.25f, 17.25f, 20.25f)
+            lineTo(19.5f, 18f)
+            curveTo(19.5f, 19.243f, 18.493f, 20.25f, 17.25f, 20.25f)
             moveTo(16.5f, 7.5f); lineTo(16.5f, 4.875f)
             curveTo(16.5f, 4.254f, 15.996f, 3.75f, 15.375f, 3.75f)
-            lineTo(4.125f, 3.75f); curveTo(3.504f, 3.75f, 3f, 4.254f, 3f, 4.875f)
-            lineTo(3f, 18f); curveTo(3f, 19.243f, 4.007f, 20.25f, 5.25f, 20.25f)
+            lineTo(4.125f, 3.75f)
+            curveTo(3.504f, 3.75f, 3f, 4.254f, 3f, 4.875f)
+            lineTo(3f, 18f)
+            curveTo(3f, 19.243f, 4.007f, 20.25f, 5.25f, 20.25f)
             lineTo(18.75f, 20.25f)
             moveTo(6f, 7.5f); lineTo(9f, 7.5f); lineTo(9f, 10.5f); lineTo(6f, 10.5f); close()
         }
@@ -269,7 +278,7 @@ private fun KaltGramRoot() {
         colorScheme = glasmioColorScheme(isDark = isDark, accent = accent),
         typography = glasmioTypography(fontFamily = fontFamily),
         colors = io.github.neoruaa.glasmio.core.defaultGlassColors(isDark, accent).copy(
-            container = if (isDark) Color(0xFF55555D).copy(alpha = 0.34f) else Color(0xFFFFFFFF).copy(alpha = 0.48f),
+            container = if (isDark) Color(0xFFBFC5D2).copy(alpha = 0.20f) else Color(0xFFFFFFFF).copy(alpha = 0.34f),
         ),
         appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false),
     ) {
@@ -334,6 +343,16 @@ private fun KaltGramRoot() {
                                                 secretTapCount = 0
                                             }
                                         } else secretTapCount = 0
+                                    },
+                                    onReselect = { key ->
+                                        if (key == KaltTab.Profile) {
+                                            secretTapCount++
+                                            if (secretTapCount >= 10) {
+                                                secretSettingsOpen = true
+                                                settingsOpen = false
+                                                secretTapCount = 0
+                                            }
+                                        }
                                     },
                                     onExpand = {},
                                     compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
@@ -435,7 +454,7 @@ private fun ProfileScreen(
         Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.height(34.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            ProfileAction("Выбрать фото", CameraPlusIcon(), panel, fg, Modifier.weight(1f), onChoosePhoto)
+            ProfileAction("Фото", CameraPlusIcon(), panel, fg, Modifier.weight(1f), onChoosePhoto)
             ProfileAction("Изменить", PencilIcon(), panel, fg, Modifier.weight(1f), onEdit)
             ProfileAction("Настройки", GearIcon(), panel, fg, Modifier.weight(1f), onSettings)
         }
@@ -458,9 +477,9 @@ private fun ProfileScreen(
 private fun ProfileAction(
     label: String, icon: ImageVector, panel: Color, fg: Color, modifier: Modifier, onClick: () -> Unit,
 ) {
-    GlasmioButton(onClick = onClick, modifier = modifier.height(64.dp), size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Medium) {
+    GlasmioButton(onClick = onClick, modifier = modifier.height(58.dp), size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Small) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(21.dp))
+            Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(19.dp))
             Spacer(Modifier.height(3.dp))
             Text(label, color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
