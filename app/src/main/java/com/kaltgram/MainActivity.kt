@@ -90,6 +90,8 @@ private enum class KaltTab(val label: String, val symbol: SfSymbol) {
     Chats("Чаты", SfSymbol.Layers),
     Contacts("Контакты", SfSymbol.PersonFilled),
     Feed("Лента", SfSymbol.InfoCircle),
+    Favorites("Избранное", SfSymbol.Heart),
+    Music("Музыка", SfSymbol.MusicNote),
     Profile("Профиль", SfSymbol.House),
 }
 
@@ -174,6 +176,13 @@ private fun KaltGramRoot() {
         context.getSharedPreferences("kaltgram_interface", android.content.Context.MODE_PRIVATE)
     }
     var selectedTab by rememberSaveable { mutableStateOf(KaltTab.Chats) }
+    var tabOrder by remember {
+        mutableStateOf(
+            (prefs.getString("tab_order", "Chats,Contacts,Feed,Profile") ?: "Chats,Contacts,Feed,Profile")
+                .split(",").mapNotNull { name -> KaltTab.values().firstOrNull { it.name == name } }
+                .ifEmpty { listOf(KaltTab.Chats, KaltTab.Profile) }
+        )
+    }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var isDark by remember { mutableStateOf(prefs.getBoolean("is_dark", true)) }
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_index", 0).coerceIn(0, AccentOptions.lastIndex)) }
@@ -279,18 +288,14 @@ private fun KaltGramRoot() {
                             onResetFont = { fontPath = null; fontName = "Системный"; prefs.edit().remove("tab_font_path").apply() },
                             onFontScaleChange = { tabFontScale = it }, onSymbolScaleChange = { symbolScale = it },
                         )
-                        settingsOpen -> SettingsScreen(
-                            isDark = isDark, accentIndex = accentIndex, fontName = fontName,
-                            fontScale = tabFontScale, symbolScale = symbolScale, fontError = fontError, fg = fg, muted = muted, panel = panel,
+                        settingsOpen -> TabLayoutSettingsScreen(
+                            tabs = tabOrder,
                             onBack = { settingsOpen = false },
-                            onThemeChange = { isDark = it },
-                            onAccentChange = { accentIndex = it },
-                            onChooseFont = { fontPicker.launch(arrayOf("font/ttf", "font/*", "application/octet-stream")) },
-                            onResetFont = {
-                                fontPath = null; fontName = "Системный"; fontError = null
-                                prefs.edit().remove("tab_font_path").putString("tab_font_name", "Системный").apply()
+                            onTabsChange = { next ->
+                                tabOrder = next
+                                prefs.edit().putString("tab_order", next.joinToString(",") { it.name }).apply()
+                                if (selectedTab !in next) selectedTab = next.firstOrNull() ?: KaltTab.Profile
                             },
-                            onFontScaleChange = { tabFontScale = it }, onSymbolScaleChange = { symbolScale = it },
                         )
                         selectedTab == KaltTab.Profile -> ProfileScreen(
                             displayName = displayName, avatar = avatarBitmap, fg = fg, muted = muted, panel = panel,
@@ -314,13 +319,8 @@ private fun KaltGramRoot() {
                         ) {
                             GlasmioIconProvider(resolver = iconResolver, defaultTint = { fg }) {
                                 GlasmioNavigationBar(
-                                    items = remember {
-                                        listOf(
-                                            GlasmioTabItem(KaltTab.Chats, "Чаты", KaltTab.Chats.symbol),
-                                            GlasmioTabItem(KaltTab.Contacts, "Контакты", KaltTab.Contacts.symbol),
-                                            GlasmioTabItem(KaltTab.Feed, "Лента", KaltTab.Feed.symbol),
-                                            GlasmioTabItem(KaltTab.Profile, "Профиль", KaltTab.Profile.symbol),
-                                        )
+                                    items = remember(tabOrder) {
+                                        tabOrder.map { GlasmioTabItem(it, it.label, it.symbol) }
                                     },
                                     selectedKey = selectedTab,
                                     onSelected = {
@@ -463,6 +463,72 @@ private fun ProfileAction(
             Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(21.dp))
             Spacer(Modifier.height(3.dp))
             Text(label, color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun TabLayoutSettingsScreen(
+    tabs: List<KaltTab>,
+    onBack: () -> Unit,
+    onTabsChange: (List<KaltTab>) -> Unit,
+) {
+    var previewSelected by remember(tabs) { mutableStateOf(tabs.firstOrNull() ?: KaltTab.Profile) }
+    val available = KaltTab.values().filterNot { it in tabs }
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp).padding(top = 18.dp, bottom = 120.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", fontSize = 34.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 14.dp))
+            Text("Разделы таб-бара", fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("ПРЕДПРОСМОТР", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.padding(vertical = 12.dp, horizontal = 4.dp)) {
+                GlasmioNavigationBar(
+                    items = tabs.map { GlasmioTabItem(it, it.label, it.symbol) },
+                    selectedKey = if (previewSelected in tabs) previewSelected else tabs.first(),
+                    onSelected = { previewSelected = it },
+                    onExpand = {},
+                    compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
+                    compactSize = 44.dp,
+                )
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Text("ТЕКУЩИЕ РАЗДЕЛЫ", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                tabs.forEachIndexed { index, tab ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(tab.label, modifier = Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        TextButton(onClick = {
+                            if (index > 0) onTabsChange(tabs.toMutableList().apply { add(index - 1, removeAt(index)) })
+                        }, enabled = index > 0) { Text("↑") }
+                        TextButton(onClick = {
+                            if (index < tabs.lastIndex) onTabsChange(tabs.toMutableList().apply { add(index + 1, removeAt(index)) })
+                        }, enabled = index < tabs.lastIndex) { Text("↓") }
+                        TextButton(onClick = {
+                            if (tab != KaltTab.Profile && tabs.size > 1) onTabsChange(tabs.filterNot { it == tab })
+                        }, enabled = tab != KaltTab.Profile && tabs.size > 1) { Text("Убрать") }
+                    }
+                    if (index != tabs.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                }
+            }
+        }
+        if (available.isNotEmpty()) {
+            Spacer(Modifier.height(22.dp))
+            Text("ДОБАВИТЬ РАЗДЕЛ", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            available.forEach { tab ->
+                TextButton(onClick = { onTabsChange(tabs.toMutableList().apply { add(size - 1, tab) }) }) {
+                    Text("+  ${tab.label}")
+                }
+            }
         }
     }
 }
