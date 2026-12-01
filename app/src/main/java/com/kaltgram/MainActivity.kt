@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
@@ -208,7 +207,7 @@ private fun KaltGramRoot() {
 
     var displayName by remember { mutableStateOf(prefs.getString("profile_name", "METADON") ?: "METADON") }
     var avatarPath by remember { mutableStateOf(prefs.getString("profile_photo", null)) }
-    var tabFontScale by remember { mutableFloatStateOf(prefs.getFloat("tab_font_scale", 1f).coerceIn(0.8f, 1.25f)) }
+    var tabFontScale by remember { mutableFloatStateOf(prefs.getFloat("tab_font_scale", 1f).coerceIn(0.8f, 1.4f)) }
     var profileMenuOpen by remember { mutableStateOf(false) }
     var secretTapCount by remember { mutableIntStateOf(0) }
     var secretSettingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -388,15 +387,7 @@ private fun KaltGramRoot() {
                             val x = with(density) { (bounds.left - barOrigin.x).toDp() }
                             val y = with(density) { (bounds.top - barOrigin.y).toDp() }
                             Box(
-                                Modifier.align(Alignment.TopStart).offset(x, y).size(28.dp).clip(CircleShape)
-                                    .clickable {
-                                        secretTapCount++
-                                        if (secretTapCount >= 10) {
-                                            secretSettingsOpen = true
-                                            settingsOpen = false
-                                            secretTapCount = 0
-                                        }
-                                    },
+                                Modifier.align(Alignment.TopStart).offset(x, y).size(28.dp).clip(CircleShape),
                             ) {
                                 if (avatarBitmap != null) {
                                     Image(
@@ -659,7 +650,7 @@ private fun SvgOutlineIcon(paths: List<String>, modifier: Modifier = Modifier, t
         val scaleX = size.width / 24f
         val scaleY = size.height / 24f
         withTransform({ scale(scaleX, scaleY) }) {
-            val stroke = Stroke(width = 1.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = PathJoin.Round)
+            val stroke = Stroke(width = 1.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = StrokeJoin.Round)
             parsed.forEach { drawPath(it, color = tint, style = stroke) }
         }
     }
