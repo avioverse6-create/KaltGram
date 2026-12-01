@@ -262,7 +262,7 @@ private fun KaltGramRoot() {
         colors = io.github.neoruaa.glasmio.core.defaultGlassColors(isDark, accent).copy(
             container = if (isDark) Color(0xFF55555D).copy(alpha = 0.34f) else Color(0xFFFFFFFF).copy(alpha = 0.48f),
         ),
-        appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false, glassDiffusion = 0.72f),
+        appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false),
     ) {
         GlasmioBackdropHost(
             modifier = Modifier.fillMaxSize(),
