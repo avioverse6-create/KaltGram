@@ -361,7 +361,6 @@ private fun KaltGramRoot() {
                                             },
                                         )
                                     }
-                            }
                         }
                         val bounds = profileIconBounds
                         if (bounds != null && KaltTab.Profile in tabOrder) {
