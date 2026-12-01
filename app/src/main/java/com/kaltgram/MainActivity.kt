@@ -59,6 +59,7 @@ import io.github.neoruaa.glasmio.core.GlasmioTheme
 import io.github.neoruaa.glasmio.core.glasmioColorScheme
 import io.github.neoruaa.glasmio.core.glasmioTypography
 import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
+import io.github.neoruaa.glasmio.glass.GlassSurface
 import io.github.neoruaa.glasmio.icons.GlasmioIconProvider
 import io.github.neoruaa.glasmio.icons.GlasmioIconResolver
 import io.github.neoruaa.glasmio.icons.SfSymbol
@@ -317,6 +318,7 @@ private fun KaltGramRoot() {
                         selectedTab == KaltTab.Chats -> EmptySection("Чаты", "Ваши переписки будут здесь", fg, muted)
                         selectedTab == KaltTab.Contacts -> EmptySection("Контакты", "Ваши контакты будут здесь", fg, muted)
                         selectedTab == KaltTab.Feed -> EmptySection("Лента", "Публикации будут здесь", fg, muted)
+                        else -> EmptySection(selectedTab.label, "Раздел пока пуст", fg, muted)
                     }
 
                     Box(
@@ -329,30 +331,38 @@ private fun KaltGramRoot() {
                             LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * tabFontScale),
                         ) {
                             GlasmioIconProvider(resolver = iconResolver, defaultTint = { fg }) {
-                                GlasmioNavigationBar(
-                                    items = remember(tabOrder) {
-                                        tabOrder.map { GlasmioTabItem(it, it.label, it.symbol) }
-                                    },
-                                    selectedKey = selectedTab,
-                                    onSelected = {
-                                        selectedTab = it
-                                        settingsOpen = false
-                                        secretSettingsOpen = false
-                                        if (it == KaltTab.Profile) {
-                                            secretTapCount++
-                                            if (secretTapCount >= 10) {
-                                                secretSettingsOpen = true
-                                                secretTapCount = 0
-                                            }
-                                        } else secretTapCount = 0
-                                    },
-                                    onExpand = {},
-                                    compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
-                                    compactSize = 44.dp,
-                                    onItemIconBoundsChanged = { key, bounds ->
-                                        if (key == KaltTab.Profile) profileIconBounds = bounds
-                                    },
-                                )
+                                GlassSurface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(50.dp),
+                                    emphasis = io.github.neoruaa.glasmio.glass.GlassEmphasis.Regular,
+                                ) {
+                                    Box(Modifier.padding(3.dp), contentAlignment = Alignment.Center) {
+                                        GlasmioNavigationBar(
+                                            items = remember(tabOrder) {
+                                                tabOrder.map { GlasmioTabItem(it, it.label, it.symbol) }
+                                            },
+                                            selectedKey = selectedTab,
+                                            onSelected = {
+                                                selectedTab = it
+                                                settingsOpen = false
+                                                secretSettingsOpen = false
+                                                if (it == KaltTab.Profile) {
+                                                    secretTapCount++
+                                                    if (secretTapCount >= 10) {
+                                                        secretSettingsOpen = true
+                                                        secretTapCount = 0
+                                                    }
+                                                } else secretTapCount = 0
+                                            },
+                                            onExpand = {},
+                                            compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
+                                            compactSize = 44.dp,
+                                            onItemIconBoundsChanged = { key, bounds ->
+                                                if (key == KaltTab.Profile) profileIconBounds = bounds
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                         val bounds = profileIconBounds
