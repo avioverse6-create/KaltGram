@@ -323,8 +323,18 @@ private fun KaltGramRoot() {
                                         )
                                     },
                                     selectedKey = selectedTab,
-                                    onSelected = { selectedTab = it; settingsOpen = false; secretSettingsOpen = false },
-                                    onReselect = { key -> if (key == KaltTab.Profile) { secretTapCount++; if (secretTapCount >= 10) { secretSettingsOpen = true; secretTapCount = 0 } } },
+                                    onSelected = {
+                                        selectedTab = it
+                                        settingsOpen = false
+                                        secretSettingsOpen = false
+                                        if (it == KaltTab.Profile) {
+                                            secretTapCount++
+                                            if (secretTapCount >= 10) {
+                                                secretSettingsOpen = true
+                                                secretTapCount = 0
+                                            }
+                                        } else secretTapCount = 0
+                                    },
                                     onExpand = {},
                                     compactProgress = remember { androidx.compose.runtime.mutableFloatStateOf(0f) },
                                     compactSize = 44.dp,
