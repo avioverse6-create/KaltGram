@@ -650,7 +650,7 @@ private fun SvgOutlineIcon(paths: List<String>, modifier: Modifier = Modifier, t
         val scaleX = size.width / 24f
         val scaleY = size.height / 24f
         withTransform({ scale(scaleX, scaleY) }) {
-            val stroke = Stroke(width = 1.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = StrokeJoin.Round)
+            val stroke = Stroke(width = 1.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = StrokeJoin.Round)
             parsed.forEach { drawPath(it, color = tint, style = stroke) }
         }
     }
