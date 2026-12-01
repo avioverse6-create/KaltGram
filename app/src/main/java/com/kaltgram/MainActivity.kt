@@ -111,12 +111,6 @@ private class KaltSfIconResolver(
         "house" -> profile
         else -> null
     }
-    override fun resolve(systemName: String): ImageVector? = when (systemName) {
-        "square.3.layers.3d" -> chats
-        "person.fill" -> contacts
-        "house" -> profile
-        else -> null
-    }
 }
 
 class MainActivity : ComponentActivity() {
