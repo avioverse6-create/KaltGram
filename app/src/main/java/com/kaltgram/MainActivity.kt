@@ -43,6 +43,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -217,6 +220,7 @@ private fun KaltGramRoot() {
     var secretTapCount by remember { mutableIntStateOf(0) }
     var secretSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var qrOpen by remember { mutableStateOf(false) }
+    var storyOpen by remember { mutableStateOf(false) }
     var barOrigin by remember { mutableStateOf(Offset.Zero) }
     var profileIconBounds by remember { mutableStateOf<Rect?>(null) }
     var fontPath by remember { mutableStateOf(prefs.getString("tab_font_path", null)) }
@@ -294,7 +298,23 @@ private fun KaltGramRoot() {
     ) {
         GlasmioBackdropHost(
             modifier = Modifier.fillMaxSize(),
-            sampledContent = { Box(Modifier.fillMaxSize().background(bg)) },
+            sampledContent = {
+                Box(Modifier.fillMaxSize().background(bg)) {
+                    // Record the real profile image beneath the glass controls.
+                    if (selectedTab == KaltTab.Profile && avatarBitmap != null) {
+                        Image(
+                            bitmap = avatarBitmap,
+                            contentDescription = null,
+                            modifier = Modifier.align(Alignment.TopCenter)
+                                .padding(top = 118.dp)
+                                .size(220.dp)
+                                .blur(28.dp)
+                                .alpha(0.72f),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
+                    }
+                }
+            },
             overlayContent = {
                 Box(Modifier.fillMaxSize().background(bg)) {
                     when {
@@ -331,13 +351,7 @@ private fun KaltGramRoot() {
                         selectedTab == KaltTab.Profile -> ProfileScreen(
                             displayName = displayName, avatar = avatarBitmap, fg = fg, muted = muted, panel = panel,
                             onChoosePhoto = { photoPicker.launch(arrayOf("image/*")) },
-                            onShare = {
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "Профиль $displayName в KaltGram")
-                                }
-                                context.startActivity(Intent.createChooser(share, "Поделиться профилем"))
-                            },
+                            onStory = { storyOpen = true },
                             onSettings = { settingsOpen = true }, menuOpen = profileMenuOpen, onMenuOpenChange = { profileMenuOpen = it }, onQr = { qrOpen = true },
                         )
                         selectedTab == KaltTab.Chats -> EmptySection("Чаты", "Ваши переписки будут здесь", fg, muted)
@@ -417,6 +431,14 @@ private fun KaltGramRoot() {
         )
     }
 
+    if (storyOpen) {
+        AlertDialog(
+            onDismissRequest = { storyOpen = false },
+            title = { Text("История") },
+            text = { Text("Создание историй появится здесь.") },
+            confirmButton = { TextButton(onClick = { storyOpen = false }) { Text("Закрыть") } },
+        )
+    }
     if (qrOpen) {
         AlertDialog(
             onDismissRequest = { qrOpen = false },
@@ -458,7 +480,7 @@ private fun ProfileScreen(
     onMenuOpenChange: (Boolean) -> Unit,
     onQr: () -> Unit,
     onChoosePhoto: () -> Unit,
-    onShare: () -> Unit,
+    onStory: () -> Unit,
     onSettings: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
@@ -483,11 +505,14 @@ private fun ProfileScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(42.dp).clip(CircleShape).background(panel).clickable(onClick = onQr),
-                    contentAlignment = Alignment.Center,
+                GlasmioIconButton(
+                    onClick = onQr,
+                    modifier = Modifier.size(38.dp),
+                    size = 38.dp,
+                    emphasis = GlassEmphasis.Regular,
+                    sampleBackdrop = true,
                 ) {
-                    SvgOutlineIcon(QrSvgPaths, Modifier.size(22.dp), fg, filledPathIndices = setOf(1))
+                    SvgOutlineIcon(QrSvgPaths, Modifier.size(26.dp), fg, filledPathIndices = setOf(1))
                 }
                 GlasmioMenu(
                     expanded = menuOpen,
@@ -495,11 +520,14 @@ private fun ProfileScreen(
                     itemCount = 3,
                     forceBelowAnchor = true,
                     anchor = { open ->
-                        Box(
-                            Modifier.size(42.dp).clip(CircleShape).background(panel).clickable(onClick = open),
-                            contentAlignment = Alignment.Center,
+                        GlasmioIconButton(
+                            onClick = open,
+                            modifier = Modifier.size(38.dp),
+                            size = 38.dp,
+                            emphasis = GlassEmphasis.Regular,
+                            sampleBackdrop = true,
                         ) {
-                            SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 21.dp, weight = FontWeight.Normal)
+                            SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 25.dp, weight = FontWeight.Normal)
                         }
                     },
                 ) { backdrop, close ->
@@ -533,10 +561,23 @@ private fun ProfileScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 if (avatar != null) {
+                    if (avatarExpanded) {
+                        Image(
+                            bitmap = avatar,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize()
+                                .graphicsLayer { scaleY = -1f }
+                                .blur(18.dp)
+                                .alpha(0.62f),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        )
+                    }
                     Image(
                         bitmap = avatar,
                         contentDescription = "Аватар профиля",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = if (avatarExpanded) {
+                            Modifier.fillMaxSize().padding(12.dp).clip(RoundedCornerShape(16.dp))
+                        } else Modifier.fillMaxSize(),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
                 } else {
@@ -557,9 +598,9 @@ private fun ProfileScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.Top,
             ) {
-                ProfileAction("Фото", panel, fg, muted, onChoosePhoto, CameraSvgPaths)
-                ProfileAction("Поделиться", panel, fg, muted, onShare, ShareSvgPaths, filledPathIndices = setOf(1))
-                ProfileAction("Настройки", panel, fg, muted, onSettings, SettingsSvgPaths)
+                ProfileAction("Фото", fg, muted, onChoosePhoto, CameraSvgPaths)
+                ProfileAction("История", fg, muted, onStory, StorySvgPaths)
+                ProfileAction("Настройки", fg, muted, onSettings, SettingsSvgPaths)
             }
 
             Spacer(Modifier.height(26.dp))
@@ -580,19 +621,22 @@ private fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileAction(label: String, panel: Color, fg: Color, muted: Color, onClick: () -> Unit, paths: List<String>, filledPathIndices: Set<Int> = emptySet()) {
+private fun ProfileAction(label: String, fg: Color, muted: Color, onClick: () -> Unit, paths: List<String>) {
     Column(
         modifier = Modifier.widthIn(min = 76.dp, max = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.size(58.dp).clip(CircleShape).background(panel).clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
+        GlasmioIconButton(
+            onClick = onClick,
+            modifier = Modifier.size(50.dp),
+            size = 50.dp,
+            emphasis = GlassEmphasis.Regular,
+            sampleBackdrop = true,
         ) {
-            SvgOutlineIcon(paths, Modifier.size(24.dp), fg, filledPathIndices = filledPathIndices)
+            SvgOutlineIcon(paths, Modifier.size(28.dp), fg)
         }
-        Spacer(Modifier.height(7.dp))
-        Text(label, color = muted, fontSize = 11.sp, fontWeight = FontWeight.Normal, maxLines = 1, softWrap = false)
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = muted, fontSize = 10.sp, fontWeight = FontWeight.Normal, maxLines = 1, softWrap = false)
     }
 }
 
@@ -701,9 +745,10 @@ private val SettingsSvgPaths = listOf(
     """M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z""",
     """M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"""
 )
-private val ShareSvgPaths = listOf(
-    """M7 12 17 7M7 12 17 17""",
-    """M7 9.5c1.38 0 2.5 1.12 2.5 2.5S8.38 14.5 7 14.5 4.5 13.38 4.5 12 5.62 9.5 7 9.5ZM18 4.5c1.38 0 2.5 1.12 2.5 2.5S19.38 9.5 18 9.5 15.5 8.38 15.5 7 16.62 4.5 18 4.5ZM18 14.5c1.38 0 2.5 1.12 2.5 2.5S19.38 19.5 18 19.5 15.5 18.38 15.5 17 16.62 14.5 18 14.5Z"""
+private val StorySvgPaths = listOf(
+    """M12 3.25a8.75 8.75 0 1 0 8.75 8.75""",
+    """M12 7.25v4.75l3.25 2""",
+    """M17.5 2.75v5.5M14.75 5.5h5.5"""
 )
 
 private val QrSvgPaths = listOf(
