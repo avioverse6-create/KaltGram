@@ -91,16 +91,16 @@ private object KaltSfIconResolver : GlasmioIconResolver {
             strokeLineJoin = StrokeJoin.Round,
         ) {
             moveTo(5.1f, 5.2f)
-            cubicTo(3.9f, 5.2f, 3f, 6.1f, 3f, 7.3f)
+            curveTo(3.9f, 5.2f, 3f, 6.1f, 3f, 7.3f)
             verticalLineTo(14f)
-            cubicTo(3f, 15.2f, 3.9f, 16.1f, 5.1f, 16.1f)
+            curveTo(3f, 15.2f, 3.9f, 16.1f, 5.1f, 16.1f)
             horizontalLineTo(7f)
             verticalLineTo(19.2f)
             lineTo(10.2f, 16.1f)
             horizontalLineTo(13.9f)
-            cubicTo(15.1f, 16.1f, 16f, 15.2f, 16f, 14f)
+            curveTo(15.1f, 16.1f, 16f, 15.2f, 16f, 14f)
             verticalLineTo(7.3f)
-            cubicTo(16f, 6.1f, 15.1f, 5.2f, 13.9f, 5.2f)
+            curveTo(16f, 6.1f, 15.1f, 5.2f, 13.9f, 5.2f)
             close()
             moveTo(10.1f, 8.3f)
             horizontalLineTo(12.8f)
@@ -109,11 +109,11 @@ private object KaltSfIconResolver : GlasmioIconResolver {
             moveTo(6.2f, 12.1f)
             horizontalLineTo(11.1f)
             moveTo(10.1f, 8.3f)
-            cubicTo(10.1f, 7.1f, 11f, 6.2f, 12.2f, 6.2f)
+            curveTo(10.1f, 7.1f, 11f, 6.2f, 12.2f, 6.2f)
             horizontalLineTo(18.9f)
-            cubicTo(20.1f, 6.2f, 21f, 7.1f, 21f, 8.3f)
+            curveTo(20.1f, 6.2f, 21f, 7.1f, 21f, 8.3f)
             verticalLineTo(14.8f)
-            cubicTo(21f, 16f, 20.1f, 16.9f, 18.9f, 16.9f)
+            curveTo(21f, 16f, 20.1f, 16.9f, 18.9f, 16.9f)
             horizontalLineTo(17f)
             verticalLineTo(19.8f)
             lineTo(13.8f, 16.9f)
@@ -128,18 +128,18 @@ private object KaltSfIconResolver : GlasmioIconResolver {
             strokeLineJoin = StrokeJoin.Round,
         ) {
             moveTo(9f, 11.2f)
-            cubicTo(10.9f, 11.2f, 12.4f, 9.7f, 12.4f, 7.8f)
-            cubicTo(12.4f, 5.9f, 10.9f, 4.4f, 9f, 4.4f)
-            cubicTo(7.1f, 4.4f, 5.6f, 5.9f, 5.6f, 7.8f)
-            cubicTo(5.6f, 9.7f, 7.1f, 11.2f, 9f, 11.2f)
+            curveTo(10.9f, 11.2f, 12.4f, 9.7f, 12.4f, 7.8f)
+            curveTo(12.4f, 5.9f, 10.9f, 4.4f, 9f, 4.4f)
+            curveTo(7.1f, 4.4f, 5.6f, 5.9f, 5.6f, 7.8f)
+            curveTo(5.6f, 9.7f, 7.1f, 11.2f, 9f, 11.2f)
             moveTo(2.8f, 19.5f)
-            cubicTo(3.2f, 15.9f, 5.5f, 13.7f, 9f, 13.7f)
-            cubicTo(12.5f, 13.7f, 14.8f, 15.9f, 15.2f, 19.5f)
+            curveTo(3.2f, 15.9f, 5.5f, 13.7f, 9f, 13.7f)
+            curveTo(12.5f, 13.7f, 14.8f, 15.9f, 15.2f, 19.5f)
             moveTo(15.1f, 5.1f)
-            cubicTo(17.2f, 5.5f, 18.4f, 7.1f, 18.4f, 8.9f)
-            cubicTo(18.4f, 10.4f, 17.5f, 11.5f, 16.1f, 12f)
+            curveTo(17.2f, 5.5f, 18.4f, 7.1f, 18.4f, 8.9f)
+            curveTo(18.4f, 10.4f, 17.5f, 11.5f, 16.1f, 12f)
             moveTo(17f, 14.1f)
-            cubicTo(19.3f, 14.7f, 20.7f, 16.4f, 21.1f, 19.5f)
+            curveTo(19.3f, 14.7f, 20.7f, 16.4f, 21.1f, 19.5f)
         }
     }.build()
 
@@ -151,13 +151,13 @@ private object KaltSfIconResolver : GlasmioIconResolver {
             strokeLineJoin = StrokeJoin.Round,
         ) {
             moveTo(12f, 12f)
-            cubicTo(14.2f, 12f, 16f, 10.2f, 16f, 8f)
-            cubicTo(16f, 5.8f, 14.2f, 4f, 12f, 4f)
-            cubicTo(9.8f, 4f, 8f, 5.8f, 8f, 8f)
-            cubicTo(8f, 10.2f, 9.8f, 12f, 12f, 12f)
+            curveTo(14.2f, 12f, 16f, 10.2f, 16f, 8f)
+            curveTo(16f, 5.8f, 14.2f, 4f, 12f, 4f)
+            curveTo(9.8f, 4f, 8f, 5.8f, 8f, 8f)
+            curveTo(8f, 10.2f, 9.8f, 12f, 12f, 12f)
             moveTo(4.5f, 20f)
-            cubicTo(5f, 16.3f, 7.7f, 14.3f, 12f, 14.3f)
-            cubicTo(16.3f, 14.3f, 19f, 16.3f, 19.5f, 20f)
+            curveTo(5f, 16.3f, 7.7f, 14.3f, 12f, 14.3f)
+            curveTo(16.3f, 14.3f, 19f, 16.3f, 19.5f, 20f)
         }
     }.build()
 
@@ -290,7 +290,7 @@ private fun KaltGramRoot() {
                         // keeps its normal Android accessibility scaling.
                         val density = LocalDensity.current
                         CompositionLocalProvider(
-                            LocalDensity provides density.copy(fontScale = density.fontScale * tabFontScale),
+                            LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * tabFontScale),
                         ) {
                             GlasmioIconProvider(
                                 resolver = KaltSfIconResolver,
