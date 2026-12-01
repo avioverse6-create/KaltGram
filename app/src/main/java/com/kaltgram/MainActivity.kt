@@ -1,6 +1,7 @@
 package com.kaltgram
 
 import android.graphics.BitmapFactory
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -10,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +39,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -101,7 +107,9 @@ private enum class KaltTab(val label: String, val symbol: SfSymbol) {
 private class KaltSfIconResolver(
     private val chats: ImageVector,
     private val contacts: ImageVector,
+    private val showAvatarPlaceholder: Boolean,
 ) : GlasmioIconResolver {
+    private val emptyAvatar = ImageVector.Builder("KaltEmptyAvatarTab", 24.dp, 24.dp, 24f, 24f).build()
     private val avatar = ImageVector.Builder("KaltAvatarTab", 24.dp, 24.dp, 24f, 24f).apply {
         path(fill = SolidColor(Color.Black)) {
             moveTo(12f, 1f)
@@ -161,7 +169,7 @@ private class KaltSfIconResolver(
     override fun resolve(systemName: String): ImageVector? = when (systemName) {
         "square.3.layers.3d" -> chats
         "person.fill" -> contacts
-        "house" -> avatar
+        "house" -> if (showAvatarPlaceholder) avatar else emptyAvatar
         "info.circle" -> newspaper
         else -> null
     }
@@ -267,14 +275,16 @@ private fun KaltGramRoot() {
 
     val chatsVector = ImageVector.vectorResource(R.drawable.kalt_ic_chats)
     val contactsVector = ImageVector.vectorResource(R.drawable.kalt_ic_contacts)
-    val iconResolver = remember(chatsVector, contactsVector) { KaltSfIconResolver(chatsVector, contactsVector) }
+    val iconResolver = remember(chatsVector, contactsVector, avatarBitmap == null) {
+        KaltSfIconResolver(chatsVector, contactsVector, showAvatarPlaceholder = avatarBitmap == null)
+    }
 
     GlasmioTheme(
         isDark = isDark,
         colorScheme = glasmioColorScheme(isDark = isDark, accent = accent),
         typography = glasmioTypography(fontFamily = fontFamily),
         colors = io.github.neoruaa.glasmio.core.defaultGlassColors(isDark, accent).copy(
-            container = if (isDark) Color(0xFFBFC5D2).copy(alpha = 0.20f) else Color(0xFFFFFFFF).copy(alpha = 0.34f),
+            container = if (isDark) Color(0xFFD8DEEA).copy(alpha = 0.14f) else Color(0xFFFFFFFF).copy(alpha = 0.28f),
         ),
         appearance = io.github.neoruaa.glasmio.core.GlassAppearance(liquidGlassEnabled = true, reduceTransparency = false),
     ) {
@@ -328,12 +338,23 @@ private fun KaltGramRoot() {
 
                     Box(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().onGloballyPositioned { barOrigin = it.positionInWindow() }
-                            .padding(start = 26.dp, end = 26.dp, bottom = 8.dp),
+                            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         val density = LocalDensity.current
+                        val baseTabTextWidthPx = remember(customTypeface, density.density, density.fontScale) {
+                            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                typeface = customTypeface ?: Typeface.DEFAULT
+                                textSize = 10f * density.density * density.fontScale
+                            }
+                            listOf("Контакты", "Профиль", "Чаты", "Лента").maxOf { paint.measureText(it) }
+                        }
+                        val fitWidthPx = with(density) { 67.dp.toPx() }
+                        val fittedTabFontScale = if (baseTabTextWidthPx * tabFontScale > fitWidthPx) {
+                            (fitWidthPx / baseTabTextWidthPx).coerceIn(0.8f, tabFontScale)
+                        } else tabFontScale
                         CompositionLocalProvider(
-                            LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * tabFontScale),
+                            LocalDensity provides androidx.compose.ui.unit.Density(density.density, density.fontScale * fittedTabFontScale),
                         ) {
                             GlasmioIconProvider(resolver = iconResolver, defaultTint = { fg }) {
                                         GlasmioNavigationBar(
@@ -367,7 +388,7 @@ private fun KaltGramRoot() {
                             val x = with(density) { (bounds.left - barOrigin.x).toDp() }
                             val y = with(density) { (bounds.top - barOrigin.y).toDp() }
                             Box(
-                                Modifier.offset(x, y).size(22.dp).clip(CircleShape)
+                                Modifier.align(Alignment.TopStart).offset(x, y).size(28.dp).clip(CircleShape)
                                     .clickable {
                                         secretTapCount++
                                         if (secretTapCount >= 10) {
@@ -439,12 +460,12 @@ private fun ProfileScreen(
 ) {
     Box(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 14.dp)) {
       Column(
-        Modifier.fillMaxSize().padding(top = 8.dp, bottom = 112.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 112.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            GlasmioIconButton(onClick = onQr, size = 48.dp) {
-                SfIcon("qrcode", "QR-код", tint = fg, size = 22.dp, weight = FontWeight.SemiBold)
+            GlasmioIconButton(onClick = onQr, size = 42.dp) {
+                SvgOutlineIcon(QrSvgPaths, Modifier.size(22.dp), fg)
             }
             GlasmioMenu(
                 expanded = menuOpen,
@@ -452,7 +473,7 @@ private fun ProfileScreen(
                 itemCount = 3,
                 forceBelowAnchor = true,
                 anchor = { open ->
-                    GlasmioIconButton(onClick = open, size = 48.dp) {
+                    GlasmioIconButton(onClick = open, size = 42.dp) {
                         SfIcon(SfSymbol.Ellipsis, "Дополнительное меню", tint = fg, size = 21.dp, weight = FontWeight.Bold)
                     }
                 },
@@ -476,10 +497,25 @@ private fun ProfileScreen(
         Spacer(Modifier.height(18.dp))
         Text(displayName, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.height(34.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            ProfileAction("Фото", CameraPlusIcon(), panel, fg, Modifier.weight(1f), onChoosePhoto)
-            ProfileAction("Изменить", PencilIcon(), panel, fg, Modifier.weight(1f), onEdit)
-            ProfileAction("Настройки", GearIcon(), panel, fg, Modifier.weight(1f), onSettings)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ProfileAction("Фото", panel, fg, Modifier.weight(1f), onChoosePhoto, svgPaths = CameraSvgPaths)
+            ProfileAction("Изменить", panel, fg, Modifier.weight(1f), onEdit, icon = PencilIcon())
+            ProfileAction("Настройки", panel, fg, Modifier.weight(1f), onSettings, svgPaths = SettingsSvgPaths)
+        }
+        Spacer(Modifier.height(18.dp))
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            emphasis = GlassEmphasis.Regular,
+            sampleBackdrop = true,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Text("+144 444 44", color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(14.dp))
+                Text("Описание профиля", color = muted, fontSize = 13.sp)
+                Spacer(Modifier.height(14.dp))
+                Text("@username", color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
         }
       }
 
@@ -488,13 +524,30 @@ private fun ProfileScreen(
 
 @Composable
 private fun ProfileAction(
-    label: String, icon: ImageVector, panel: Color, fg: Color, modifier: Modifier, onClick: () -> Unit,
+    label: String,
+    panel: Color,
+    fg: Color,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    icon: ImageVector? = null,
+    svgPaths: List<String> = emptyList(),
 ) {
-    GlasmioButton(onClick = onClick, modifier = modifier.height(58.dp), size = io.github.neoruaa.glasmio.ui.GlasmioButtonSize.Small) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(19.dp))
-            Spacer(Modifier.height(3.dp))
-            Text(label, color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+    GlassSurface(
+        modifier = modifier.aspectRatio(1f),
+        shape = RoundedCornerShape(18.dp),
+        emphasis = GlassEmphasis.Regular,
+        sampleBackdrop = true,
+    ) {
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                if (svgPaths.isNotEmpty()) SvgOutlineIcon(svgPaths, Modifier.size(23.dp), fg)
+                else if (icon != null) Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.height(7.dp))
+                Text(label, color = fg, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
@@ -582,6 +635,33 @@ private fun EmptySection(title: String, subtitle: String, fg: Color, muted: Colo
         Text(title, color = fg, fontSize = 32.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         Text(subtitle, color = muted, fontSize = 15.sp)
+    }
+}
+
+
+private val CameraSvgPaths = listOf(
+    """M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z""",
+    """M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z"""
+)
+private val SettingsSvgPaths = listOf(
+    """M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z""",
+    """M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"""
+)
+private val QrSvgPaths = listOf(
+    """M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z""",
+    """M6.75 6.75h.75v.75h-.75v-.75ZM6.75 16.5h.75v.75h-.75v-.75ZM16.5 6.75h.75v.75h-.75v-.75ZM13.5 13.5h.75v.75h-.75v-.75ZM13.5 19.5h.75v.75h-.75v-.75ZM19.5 13.5h.75v.75h-.75v-.75ZM19.5 19.5h.75v.75h-.75v-.75ZM16.5 16.5h.75v.75h-.75v-.75Z"""
+)
+
+@Composable
+private fun SvgOutlineIcon(paths: List<String>, modifier: Modifier = Modifier, tint: Color) {
+    val parsed = remember(paths) { paths.map { PathParser().parsePathString(it).toPath() } }
+    Canvas(modifier = modifier) {
+        val scaleX = size.width / 24f
+        val scaleY = size.height / 24f
+        withTransform({ scale(scaleX, scaleY) }) {
+            val stroke = Stroke(width = 1.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = PathJoin.Round)
+            parsed.forEach { drawPath(it, color = tint, style = stroke) }
+        }
     }
 }
 
